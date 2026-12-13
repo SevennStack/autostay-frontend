@@ -22,7 +22,7 @@
 }
 
 .message h1 {
-  font-size: 32px;
+  font-size: 24px;
 }
 
 .message p {

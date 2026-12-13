@@ -25,6 +25,7 @@ async function logout() {
   <div class="shell">
     <header class="topbar">
       <div class="brand">
+        <span class="logo-mark">A</span>
         <span class="brand-name">AutoStay</span>
         <span v-if="branchName" class="branch">{{ branchName }}</span>
       </div>
@@ -61,70 +62,73 @@ async function logout() {
   display: flex;
   align-items: center;
   gap: 32px;
-  height: 64px;
+  height: 68px;
   padding: 0 28px;
-  background: var(--asphalt);
-  color: #fff;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
 
 .brand {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
   flex-shrink: 0;
 }
 
+.brand .logo-mark {
+  background: var(--sunset);
+  color: #fff;
+}
+
 .brand-name {
-  font-family: var(--display);
-  font-size: 26px;
+  font-size: 18px;
   font-weight: 700;
 }
 
 .branch {
-  color: var(--asphalt-text);
-  font-size: 15px;
+  color: var(--ink-2);
+  font-size: 14px;
 }
 
 .tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex: 1;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .tab {
-  padding: 7px 14px;
-  border-radius: var(--radius);
-  color: var(--asphalt-text);
-  font-family: var(--display);
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .tab:hover {
-  color: #fff;
-  background: var(--asphalt-2);
+  color: var(--ink);
+  background: var(--bg);
 }
 
 .tab:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--signal-ring);
+  box-shadow: 0 0 0 4px var(--rose-ring);
 }
 
 .tab.router-link-active {
-  background: var(--signal);
-  color: var(--ink);
+  background: var(--rose-soft);
+  color: var(--rose);
+  font-weight: 600;
 }
 
 .user {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   flex-shrink: 0;
 }
 
@@ -132,37 +136,39 @@ async function logout() {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .user-name {
-  color: #fff;
-  font-size: 15px;
+  color: var(--ink);
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .user-role {
-  color: var(--asphalt-text);
-  font-size: 14px;
+  color: var(--ink-2);
+  font-size: 13px;
 }
 
 .logout {
-  padding: 6px 14px;
-  border: 1.5px solid var(--asphalt-2);
-  border-radius: var(--radius);
-  background: none;
-  color: #fff;
+  height: 38px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .logout:hover,
 .logout:focus-visible {
   outline: none;
-  border-color: var(--signal);
+  border-color: var(--rose);
+  color: var(--rose);
 }
 
 .content {
@@ -179,6 +185,7 @@ async function logout() {
     padding: 0 12px;
   }
 
+  .brand-name,
   .user-info {
     display: none;
   }

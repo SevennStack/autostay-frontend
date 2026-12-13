@@ -77,4 +77,4 @@ src/
 | axios | MIT |
 | vite | MIT |
 | @vitejs/plugin-vue | MIT |
-| @fontsource/barlow, @fontsource/barlow-condensed | OFL-1.1 |
+| @fontsource/plus-jakarta-sans | OFL-1.1 |

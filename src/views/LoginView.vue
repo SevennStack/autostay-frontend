@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { errorCode } from '@/api/http'
@@ -57,38 +57,32 @@ async function submit() {
     loading.value = false
   }
 }
-
-// Reloj del panel izquierdo
-const now = ref(new Date())
-let clock = null
-onMounted(() => {
-  clock = setInterval(() => (now.value = new Date()), 1000)
-})
-onUnmounted(() => clearInterval(clock))
-
-const time = computed(() =>
-  now.value.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit', hour12: false }),
-)
-const date = computed(() => {
-  const text = now.value.toLocaleDateString('es-GT', { weekday: 'long', day: 'numeric', month: 'long' })
-  return text.charAt(0).toUpperCase() + text.slice(1)
-})
 </script>
 
 <template>
   <div class="login">
-    <header class="band">
-      <span class="brand">AutoStay</span>
-    </header>
+    <aside class="art">
+      <div class="logo">
+        <span class="logo-mark">A</span>
+        AutoStay
+      </div>
+      <div class="pitch">
+        <h2>Todo tu autohotel en un solo lugar</h2>
+        <p>Habitaciones, cobros, limpieza y pedidos de las tres sucursales.</p>
+      </div>
+    </aside>
 
-    <div class="stage">
-      <section class="clock-block" aria-hidden="true">
-        <p class="clock">{{ time }}</p>
-        <p class="date">{{ date }}</p>
-      </section>
+    <main class="main">
+      <form class="form" novalidate @submit.prevent="submit">
+        <div class="logo logo-mobile">
+          <span class="logo-mark">A</span>
+          AutoStay
+        </div>
 
-      <form class="sign" novalidate @submit.prevent="submit">
-        <h1>Iniciar sesión</h1>
+        <div>
+          <h1>Inicia sesión</h1>
+          <p class="sub">Usa el usuario que te asignó el administrador.</p>
+        </div>
 
         <p v-if="sessionExpired" class="notice notice-warn">
           Tu sesión se cerró por inactividad. Vuelve a ingresar.
@@ -138,81 +132,76 @@ const date = computed(() => {
 
         <p class="help">¿Olvidaste tu contraseña? Pide al administrador que la restablezca.</p>
       </form>
-    </div>
-
-    <div class="lane" aria-hidden="true"></div>
+    </main>
   </div>
 </template>
 
 <style scoped>
 .login {
   display: flex;
-  flex-direction: column;
   min-height: 100vh;
+  background: var(--surface);
 }
 
-.band {
+.art {
   display: flex;
-  align-items: center;
-  height: 64px;
-  padding: 0 40px;
-  background: var(--asphalt);
+  flex-direction: column;
+  justify-content: space-between;
+  width: 52%;
+  padding: 48px;
+  background: var(--sunset);
   color: #fff;
 }
 
-.brand {
-  font-family: var(--display);
-  font-size: 28px;
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.01em;
 }
 
-.stage {
+.art .logo-mark {
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
+}
+
+.pitch h2 {
+  max-width: 420px;
+  font-size: 40px;
+  line-height: 1.12;
+}
+
+.pitch p {
+  max-width: 380px;
+  margin: 14px 0 0;
+  font-size: 17px;
+  opacity: 0.9;
+}
+
+.main {
   flex: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 48px;
-  width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 48px 40px;
+  justify-content: center;
+  padding: 40px 20px;
 }
 
-.clock-block p {
-  margin: 0;
-}
-
-.clock {
-  font-family: var(--display);
-  font-size: clamp(120px, 16vw, 210px);
-  font-weight: 600;
-  line-height: 0.85;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.date {
-  margin-top: 18px !important;
-  color: var(--ink-2);
-  font-size: 22px;
-}
-
-.sign {
+.form {
   display: flex;
   flex-direction: column;
   gap: 18px;
   width: 100%;
-  max-width: 400px;
-  padding: 32px;
-  border-top: 6px solid var(--signal);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 1px 0 var(--line);
+  max-width: 380px;
 }
 
-.sign h1 {
-  font-size: 36px;
+.form h1 {
+  font-size: 32px;
+}
+
+.sub {
+  margin: 6px 0 4px;
+  color: var(--ink-2);
 }
 
 .password {
@@ -228,53 +217,48 @@ const date = computed(() => {
   top: 50%;
   right: 8px;
   transform: translateY(-50%);
-  padding: 4px 8px;
+  padding: 4px 10px;
   border: none;
+  border-radius: 8px;
   background: none;
   color: var(--ink-2);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .toggle:hover {
-  color: var(--ink);
+  color: var(--rose);
+}
+
+.btn {
+  margin-top: 4px;
 }
 
 .help {
   margin: 0;
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: 14px;
 }
 
-/* línea de carril de estacionamiento */
-.lane {
-  height: 10px;
-  margin: 0 40px 40px;
-  background: repeating-linear-gradient(90deg, var(--signal) 0 56px, transparent 56px 88px);
+.logo-mobile {
+  display: none;
+  color: var(--ink);
+}
+
+.logo-mobile .logo-mark {
+  background: var(--sunset);
+  color: #fff;
 }
 
 @media (max-width: 860px) {
-  .band {
-    padding: 0 20px;
-  }
-
-  .stage {
-    justify-content: center;
-    padding: 32px 16px;
-  }
-
-  .clock-block {
+  .art {
     display: none;
   }
 
-  .sign {
-    padding: 24px;
-  }
-
-  .lane {
-    margin: 0 16px 24px;
+  .logo-mobile {
+    display: flex;
   }
 }
 </style>

@@ -14,7 +14,7 @@ const route = useRoute()
 <style scoped>
 .title {
   margin-bottom: 20px;
-  font-size: 42px;
+  font-size: 30px;
 }
 
 .empty {
@@ -24,7 +24,7 @@ const route = useRoute()
 
 @media (max-width: 720px) {
   .title {
-    font-size: 32px;
+    font-size: 26px;
   }
 }
 </style>
