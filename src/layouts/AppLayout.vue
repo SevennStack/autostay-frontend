@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { menuFor } from '@/config/navigation'
 import { useSessionActivity } from '@/composables/useSessionActivity'
+import LogoMark from '@/components/LogoMark.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -25,7 +26,7 @@ async function logout() {
   <div class="shell">
     <header class="topbar">
       <div class="brand">
-        <span class="logo-mark">A</span>
+        <LogoMark />
         <span class="brand-name">AutoStay</span>
         <span v-if="branchName" class="branch">{{ branchName }}</span>
       </div>

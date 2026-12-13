@@ -78,3 +78,4 @@ src/
 | vite | MIT |
 | @vitejs/plugin-vue | MIT |
 | @fontsource/manrope | OFL-1.1 |
+| Ícono de corazón (Material Icons) | Apache-2.0 |

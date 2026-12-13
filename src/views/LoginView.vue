@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { errorCode } from '@/api/http'
 import { homeFor } from '@/config/navigation'
+import LogoMark from '@/components/LogoMark.vue'
 
 const USERNAME_PATTERN = /^[A-Za-z0-9]{4,20}$/
 
@@ -68,7 +69,7 @@ async function submit() {
     <main class="main">
       <form class="card" novalidate @submit.prevent="submit">
         <div class="logo">
-          <span class="logo-mark">A</span>
+          <LogoMark />
           AutoStay
         </div>
 
