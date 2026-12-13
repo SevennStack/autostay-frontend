@@ -2,9 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import AppDialog from '@/components/AppDialog.vue'
 import RoomFormDialog from './RoomFormDialog.vue'
+import AdminRoomCard from './AdminRoomCard.vue'
 import { endMaintenance, getAdminRooms, setRoomActive, startMaintenance } from '@/api/admin'
 import { errorCode } from '@/api/http'
-import { ROOM_STATUS } from '@/config/rooms'
 
 const props = defineProps({
   branch: { type: Object, required: true },
@@ -80,6 +80,11 @@ function onSaved(room, wasEdit) {
   notify('ok', wasEdit ? `Habitación ${room.number} actualizada.` : `Habitación ${room.number} creada.`)
 }
 
+function onDialogAction(kind, room) {
+  formOpen.value = false
+  openAction(kind, room)
+}
+
 function openAction(kind, room) {
   maintenanceNote.value = ''
   noteError.value = ''
@@ -140,59 +145,8 @@ async function confirmAction() {
     <p v-if="loading" class="empty">Cargando habitaciones…</p>
     <p v-else-if="!visibleRooms.length" class="empty">No hay habitaciones con estos filtros.</p>
 
-    <div v-else class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Número</th>
-            <th>Garaje</th>
-            <th>Tipo</th>
-            <th>Estado</th>
-            <th class="actions-col">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="room in visibleRooms" :key="room.id" :class="{ inactive: !room.active }">
-            <td class="strong">{{ room.number }}</td>
-            <td>{{ room.garageNumber }}</td>
-            <td>{{ room.roomType }}</td>
-            <td>
-              <span v-if="!room.active" class="muted">Inactiva</span>
-              <template v-else>
-                <span class="status" :style="{ color: ROOM_STATUS[room.status]?.color }">
-                  {{ ROOM_STATUS[room.status]?.label ?? room.status }}
-                </span>
-                <span v-if="room.maintenanceNote" class="note">{{ room.maintenanceNote }}</span>
-              </template>
-            </td>
-            <td class="actions-col">
-              <button type="button" class="link" @click="openEdit(room)">Editar</button>
-              <template v-if="room.active">
-                <button
-                  v-if="room.status === 'MAINTENANCE'"
-                  type="button"
-                  class="link"
-                  @click="openAction('restore', room)"
-                >
-                  Devolver a servicio
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  class="link"
-                  :disabled="room.status !== 'AVAILABLE'"
-                  :title="room.status !== 'AVAILABLE' ? 'Solo habitaciones libres' : ''"
-                  @click="openAction('maintenance', room)"
-                >
-                  Sacar de servicio
-                </button>
-                <button type="button" class="link danger" @click="openAction('deactivate', room)">Desactivar</button>
-              </template>
-              <button v-else type="button" class="link" @click="openAction('activate', room)">Activar</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-else class="grid">
+      <AdminRoomCard v-for="room in visibleRooms" :key="room.id" :room="room" @select="openEdit" />
     </div>
 
     <RoomFormDialog
@@ -202,6 +156,7 @@ async function confirmAction() {
       :room-types="roomTypes"
       @close="formOpen = false"
       @saved="onSaved"
+      @action="onDialogAction"
     />
 
     <AppDialog
@@ -288,94 +243,10 @@ async function confirmAction() {
   margin-left: auto;
 }
 
-.table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.table th {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.table td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-.table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.table tbody tr:hover {
-  background: var(--surface-2);
-}
-
-.inactive td {
-  color: var(--ink-2);
-}
-
-.strong {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.status {
-  font-weight: 600;
-}
-
-.note {
-  display: block;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
-.muted {
-  color: var(--ink-2);
-}
-
-.table .actions-col {
-  text-align: right;
-}
-
-.link {
-  margin-left: 14px;
-  padding: 4px 0;
-  border: none;
-  background: none;
-  color: var(--coral);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.link:hover:not(:disabled) {
-  text-decoration: underline;
-}
-
-.link:disabled {
-  color: var(--ink-2);
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.link.danger {
-  color: var(--danger);
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
 }
 
 .empty {

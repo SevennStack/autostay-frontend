@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import AppDialog from '@/components/AppDialog.vue'
 import { createRoom, updateRoom } from '@/api/admin'
 import { errorCode } from '@/api/http'
+import { ROOM_STATUS } from '@/config/rooms'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -11,7 +12,7 @@ const props = defineProps({
   roomTypes: { type: Array, required: true },
 })
 
-const emit = defineEmits(['close', 'saved'])
+const emit = defineEmits(['close', 'saved', 'action'])
 
 const CODE_PATTERN = /^[A-Za-z0-9-]{1,10}$/
 const ERRORS = {
@@ -28,6 +29,12 @@ const saving = ref(false)
 
 const isEdit = computed(() => Boolean(props.room))
 const title = computed(() => (isEdit.value ? `Editar habitación ${props.room.number}` : 'Nueva habitación'))
+
+const statusLabel = computed(() => {
+  if (!props.room) return ''
+  if (!props.room.active) return 'Inactiva'
+  return ROOM_STATUS[props.room.status]?.label ?? props.room.status
+})
 
 watch(
   () => props.open,
@@ -111,6 +118,39 @@ async function submit() {
 
       <p v-if="errorMessage" class="notice notice-error" role="alert">{{ errorMessage }}</p>
 
+      <section v-if="isEdit" class="service">
+        <div>
+          <p class="service-title">Estado: {{ statusLabel }}</p>
+          <p v-if="room.maintenanceNote && room.active" class="service-note">{{ room.maintenanceNote }}</p>
+          <p v-else-if="room.active && room.status !== 'AVAILABLE' && room.status !== 'MAINTENANCE'" class="service-note">
+            Solo se puede sacar de servicio cuando está libre.
+          </p>
+        </div>
+        <div class="service-actions">
+          <template v-if="room.active">
+            <button
+              v-if="room.status === 'MAINTENANCE'"
+              type="button"
+              class="link"
+              @click="emit('action', 'restore', room)"
+            >
+              Devolver a servicio
+            </button>
+            <button
+              v-else
+              type="button"
+              class="link"
+              :disabled="room.status !== 'AVAILABLE'"
+              @click="emit('action', 'maintenance', room)"
+            >
+              Sacar de servicio
+            </button>
+            <button type="button" class="link danger" @click="emit('action', 'deactivate', room)">Desactivar</button>
+          </template>
+          <button v-else type="button" class="link" @click="emit('action', 'activate', room)">Activar</button>
+        </div>
+      </section>
+
       <div class="actions">
         <button type="button" class="btn btn-secondary" @click="emit('close')">Cancelar</button>
         <button type="submit" class="btn btn-primary" :disabled="saving">
@@ -137,6 +177,61 @@ async function submit() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
+}
+
+.service {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.service p {
+  margin: 0;
+}
+
+.service-title {
+  font-weight: 600;
+}
+
+.service-note {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.service-actions {
+  display: flex;
+  gap: 14px;
+}
+
+.link {
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--coral);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.link:disabled {
+  color: var(--ink-2);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.link.danger {
+  color: var(--danger);
 }
 
 .actions {
