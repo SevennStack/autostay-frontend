@@ -1,0 +1,366 @@
+<script setup>
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { getRooms } from '@/api/rooms'
+import { errorCode } from '@/api/http'
+import { ROOM_STATUS, STATUS_ORDER } from '@/config/rooms'
+import { roomTiming } from '@/utils/roomTiming'
+import RoomCard from '@/components/RoomCard.vue'
+
+// Mientras no haya WebSocket/SSE en el backend, se consulta cada 15 s
+const REFRESH_MS = 15_000
+const TICK_MS = 15_000
+
+const router = useRouter()
+
+const rooms = ref([])
+const loading = ref(true)
+const error = ref('')
+const lastUpdate = ref(null)
+const now = ref(Date.now())
+const statusFilter = ref('ALL')
+const typeFilter = ref('ALL')
+
+async function load() {
+  try {
+    rooms.value = await getRooms()
+    lastUpdate.value = Date.now()
+    error.value = ''
+  } catch (err) {
+    const code = errorCode(err)
+    error.value =
+      code === 'network_error'
+        ? 'No hay conexión con el servidor.'
+        : `No se pudieron cargar las habitaciones (${code}).`
+  } finally {
+    loading.value = false
+  }
+}
+
+let refreshTimer = null
+let tickTimer = null
+onMounted(() => {
+  load()
+  refreshTimer = setInterval(load, REFRESH_MS)
+  tickTimer = setInterval(() => (now.value = Date.now()), TICK_MS)
+})
+onUnmounted(() => {
+  clearInterval(refreshTimer)
+  clearInterval(tickTimer)
+})
+
+const counts = computed(() => {
+  const result = Object.fromEntries(STATUS_ORDER.map((status) => [status, 0]))
+  for (const room of rooms.value) result[room.status] = (result[room.status] ?? 0) + 1
+  return result
+})
+
+const types = computed(() => [...new Set(rooms.value.map((room) => room.roomType))])
+
+const visibleRooms = computed(() =>
+  rooms.value.filter(
+    (room) =>
+      (statusFilter.value === 'ALL' || room.status === statusFilter.value) &&
+      (typeFilter.value === 'ALL' || room.roomType === typeFilter.value),
+  ),
+)
+
+// Turnos por vencer o vencidos y reservas por expirar, lo más urgente primero
+const alerts = computed(() =>
+  rooms.value
+    .map((room) => ({ room, timing: roomTiming(room, now.value) }))
+    .filter(({ timing }) => timing.tone !== 'normal')
+    .sort((a, b) => a.timing.urgency - b.timing.urgency),
+)
+
+const updatedText = computed(() => {
+  if (!lastUpdate.value) return ''
+  const seconds = Math.max(0, Math.round((now.value - lastUpdate.value) / 1000))
+  return seconds < 60 ? `Actualizado hace ${seconds} s` : `Actualizado hace ${Math.round(seconds / 60)} min`
+})
+
+function openRoom(room) {
+  if (room.status === 'AVAILABLE' || room.status === 'OCCUPIED') {
+    router.push({ name: 'entradas-salidas', query: { habitacion: room.id } })
+  }
+}
+</script>
+
+<template>
+  <section class="board">
+    <header class="head">
+      <div>
+        <h1>Habitaciones</h1>
+        <p class="updated" :class="{ stale: error }">{{ error ? 'Sin conexión' : updatedText }}</p>
+      </div>
+      <button type="button" class="btn btn-secondary" :disabled="loading" @click="load">Actualizar</button>
+    </header>
+
+    <div class="filters">
+      <div class="chips" role="group" aria-label="Filtrar por estado">
+        <button
+          type="button"
+          class="chip"
+          :class="{ active: statusFilter === 'ALL' }"
+          @click="statusFilter = 'ALL'"
+        >
+          Todas <b>{{ rooms.length }}</b>
+        </button>
+        <button
+          v-for="status in STATUS_ORDER"
+          :key="status"
+          type="button"
+          class="chip"
+          :class="{ active: statusFilter === status }"
+          :style="{ '--status': ROOM_STATUS[status].color }"
+          @click="statusFilter = status"
+        >
+          <span class="dot"></span>{{ ROOM_STATUS[status].label }} <b>{{ counts[status] }}</b>
+        </button>
+      </div>
+
+      <select v-model="typeFilter" class="input type-select" aria-label="Filtrar por tipo">
+        <option value="ALL">Todos los tipos</option>
+        <option v-for="type in types" :key="type" :value="type">{{ type }}</option>
+      </select>
+    </div>
+
+    <p v-if="error" class="notice notice-error">
+      {{ error }}
+      <button type="button" class="retry" @click="load">Reintentar</button>
+    </p>
+
+    <div class="layout">
+      <div>
+        <p v-if="loading" class="empty">Cargando habitaciones…</p>
+        <p v-else-if="!visibleRooms.length && !error" class="empty">No hay habitaciones con estos filtros.</p>
+        <div v-else class="grid">
+          <RoomCard v-for="room in visibleRooms" :key="room.id" :room="room" :now="now" @select="openRoom" />
+        </div>
+      </div>
+
+      <aside class="alerts panel">
+        <h2>Atención</h2>
+        <p v-if="!alerts.length" class="empty-alerts">Nada pendiente por ahora.</p>
+        <ul v-else>
+          <li v-for="{ room, timing } in alerts" :key="room.id" :class="`tone-${timing.tone}`">
+            <span class="alert-number">{{ room.number }}</span>
+            <span>
+              <span class="alert-text">{{ timing.text }}</span>
+              <span class="alert-sub">{{ ROOM_STATUS[room.status]?.label }}, {{ room.roomType }}</span>
+            </span>
+          </li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.head h1 {
+  font-size: 30px;
+}
+
+.updated {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.updated.stale {
+  color: var(--danger);
+}
+
+.head .btn {
+  height: 42px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip:hover {
+  color: var(--ink);
+}
+
+.chip.active {
+  border-color: var(--crimson);
+  background: var(--crimson-soft);
+  color: var(--ink);
+}
+
+.chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--crimson-ring);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status);
+}
+
+.type-select {
+  width: auto;
+  min-width: 180px;
+  height: 38px;
+}
+
+.retry {
+  margin-left: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 20px;
+  align-items: start;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.empty {
+  margin: 0;
+  padding: 28px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  color: var(--ink-2);
+}
+
+.alerts {
+  position: sticky;
+  top: 88px;
+  padding: 20px;
+}
+
+.alerts h2 {
+  font-size: 17px;
+}
+
+.alerts ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alerts li {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.alerts li:first-child {
+  border-top: none;
+}
+
+.alert-number {
+  min-width: 34px;
+  font-weight: 700;
+}
+
+.alert-text {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tone-warn .alert-text {
+  color: var(--alert);
+}
+
+.tone-danger .alert-text {
+  color: var(--danger);
+}
+
+.alert-sub {
+  display: block;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.empty-alerts {
+  margin: 10px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .alerts {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .type-select {
+    width: 100%;
+  }
+}
+</style>
