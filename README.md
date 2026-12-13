@@ -28,6 +28,9 @@ VITE_API_URL=http://localhost:8080
 
 El backend ya permite peticiones desde `http://localhost:5173` (CORS).
 
+Con `VITE_USE_MOCKS=true` las pantallas cuyo endpoint todavía no existe usan datos
+simulados. Los contratos que esperan del backend están en `docs/`.
+
 ## Ejecutar
 
 ```bash

@@ -6,10 +6,15 @@ import AppLayout from '@/layouts/AppLayout.vue'
 
 const PlaceholderView = () => import('@/views/PlaceholderView.vue')
 
+// Pantallas ya construidas; las demás muestran el aviso de pendiente
+const VIEWS = {
+  habitaciones: () => import('@/views/RoomsBoardView.vue'),
+}
+
 const screenRoutes = SCREENS.map(({ path, name, title, roles }) => ({
   path,
   name,
-  component: PlaceholderView,
+  component: VIEWS[name] ?? PlaceholderView,
   meta: { title, roles },
 }))
 
