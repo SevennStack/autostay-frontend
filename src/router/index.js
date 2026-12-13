@@ -9,6 +9,7 @@ const PlaceholderView = () => import('@/views/PlaceholderView.vue')
 // Pantallas ya construidas; las demás muestran el aviso de pendiente
 const VIEWS = {
   habitaciones: () => import('@/views/RoomsBoardView.vue'),
+  'admin-sucursales': () => import('@/views/admin/RoomsAdminView.vue'),
 }
 
 const screenRoutes = SCREENS.map(({ path, name, title, roles }) => ({
