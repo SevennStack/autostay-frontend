@@ -77,17 +77,17 @@ const date = computed(() => {
 
 <template>
   <div class="login">
-    <aside class="side">
-      <p class="brand">AutoStay</p>
-      <div>
+    <header class="band">
+      <span class="brand">AutoStay</span>
+    </header>
+
+    <div class="stage">
+      <section class="clock-block" aria-hidden="true">
         <p class="clock">{{ time }}</p>
         <p class="date">{{ date }}</p>
-      </div>
-    </aside>
+      </section>
 
-    <main class="main">
-      <form class="form" novalidate @submit.prevent="submit">
-        <p class="brand brand-mobile">AutoStay</p>
+      <form class="sign" novalidate @submit.prevent="submit">
         <h1>Iniciar sesión</h1>
 
         <p v-if="sessionExpired" class="notice notice-warn">
@@ -138,73 +138,81 @@ const date = computed(() => {
 
         <p class="help">¿Olvidaste tu contraseña? Pide al administrador que la restablezca.</p>
       </form>
-    </main>
+    </div>
+
+    <div class="lane" aria-hidden="true"></div>
   </div>
 </template>
 
 <style scoped>
 .login {
   display: flex;
+  flex-direction: column;
   min-height: 100vh;
 }
 
-.side {
+.band {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 42%;
-  max-width: 540px;
-  padding: 56px;
-  background: var(--night);
+  align-items: center;
+  height: 64px;
+  padding: 0 40px;
+  background: var(--asphalt);
   color: #fff;
 }
 
-.side p {
-  margin: 0;
-}
-
 .brand {
-  margin: 0;
   font-family: var(--display);
-  font-size: 40px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
-.clock {
-  color: var(--brass);
-  font-family: var(--display);
-  font-size: 112px;
-  font-weight: 400;
-  line-height: 0.9;
-  font-variant-numeric: lining-nums tabular-nums;
-}
-
-.date {
-  margin-top: 14px !important;
-  color: var(--night-text);
-  font-size: 17px;
-}
-
-.main {
+.stage {
   flex: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 32px 16px;
+  justify-content: space-between;
+  gap: 48px;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 40px;
 }
 
-.form {
+.clock-block p {
+  margin: 0;
+}
+
+.clock {
+  font-family: var(--display);
+  font-size: clamp(120px, 16vw, 210px);
+  font-weight: 600;
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  margin-top: 18px !important;
+  color: var(--ink-2);
+  font-size: 22px;
+}
+
+.sign {
   display: flex;
   flex-direction: column;
   gap: 18px;
   width: 100%;
-  max-width: 360px;
+  max-width: 400px;
+  padding: 32px;
+  border-top: 6px solid var(--signal);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--line);
 }
 
-.form h1 {
-  margin-bottom: 6px;
-  font-size: 34px;
+.sign h1 {
+  font-size: 36px;
 }
 
 .password {
@@ -212,7 +220,7 @@ const date = computed(() => {
 }
 
 .password .input {
-  padding-right: 84px;
+  padding-right: 88px;
 }
 
 .toggle {
@@ -225,7 +233,8 @@ const date = computed(() => {
   background: none;
   color: var(--ink-2);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -233,29 +242,39 @@ const date = computed(() => {
   color: var(--ink);
 }
 
-.btn {
-  margin-top: 6px;
-}
-
 .help {
   margin: 0;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: 15px;
 }
 
-.brand-mobile {
-  display: none;
-  color: var(--night);
-  font-size: 30px;
+/* línea de carril de estacionamiento */
+.lane {
+  height: 10px;
+  margin: 0 40px 40px;
+  background: repeating-linear-gradient(90deg, var(--signal) 0 56px, transparent 56px 88px);
 }
 
-@media (max-width: 820px) {
-  .side {
+@media (max-width: 860px) {
+  .band {
+    padding: 0 20px;
+  }
+
+  .stage {
+    justify-content: center;
+    padding: 32px 16px;
+  }
+
+  .clock-block {
     display: none;
   }
 
-  .brand-mobile {
-    display: block;
+  .sign {
+    padding: 24px;
+  }
+
+  .lane {
+    margin: 0 16px 24px;
   }
 }
 </style>

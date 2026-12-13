@@ -59,70 +59,72 @@ async function logout() {
 
 .topbar {
   display: flex;
-  align-items: stretch;
-  gap: 36px;
-  height: 60px;
+  align-items: center;
+  gap: 32px;
+  height: 64px;
   padding: 0 28px;
-  background: var(--night);
+  background: var(--asphalt);
   color: #fff;
 }
 
 .brand {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 12px;
   flex-shrink: 0;
 }
 
 .brand-name {
   font-family: var(--display);
-  font-size: 24px;
-  font-weight: 500;
+  font-size: 26px;
+  font-weight: 700;
 }
 
 .branch {
-  color: var(--night-text);
-  font-size: 14px;
+  color: var(--asphalt-text);
+  font-size: 15px;
 }
 
 .tabs {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
   flex: 1;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .tab {
-  display: flex;
-  align-items: center;
-  padding: 0 14px;
-  border-bottom: 2px solid transparent;
-  color: var(--night-text);
-  font-size: 15px;
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  color: var(--asphalt-text);
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .tab:hover {
   color: #fff;
+  background: var(--asphalt-2);
 }
 
 .tab:focus-visible {
   outline: none;
-  color: #fff;
-  background: var(--night-2);
+  box-shadow: 0 0 0 3px var(--signal-ring);
 }
 
 .tab.router-link-active {
-  border-bottom-color: var(--brass);
-  color: #fff;
+  background: var(--signal);
+  color: var(--ink);
 }
 
 .user {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   flex-shrink: 0;
 }
 
@@ -135,32 +137,32 @@ async function logout() {
 
 .user-name {
   color: #fff;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   text-decoration: none;
 }
 
 .user-role {
-  color: var(--night-text);
-  font-size: 13px;
+  color: var(--asphalt-text);
+  font-size: 14px;
 }
 
 .logout {
-  padding: 6px 12px;
-  border: 1px solid var(--night-2);
+  padding: 6px 14px;
+  border: 1.5px solid var(--asphalt-2);
   border-radius: var(--radius);
   background: none;
-  color: var(--night-text);
+  color: #fff;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .logout:hover,
 .logout:focus-visible {
   outline: none;
-  border-color: var(--brass);
-  color: #fff;
+  border-color: var(--signal);
 }
 
 .content {
