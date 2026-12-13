@@ -56,15 +56,22 @@ async function logout() {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  background:
+    radial-gradient(700px 400px at 100% 0%, rgba(232, 51, 111, 0.12), transparent 70%),
+    var(--bg);
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   gap: 32px;
   height: 68px;
   padding: 0 28px;
-  background: var(--surface);
+  background: rgba(20, 13, 19, 0.8);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
 
@@ -73,11 +80,6 @@ async function logout() {
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-}
-
-.brand .logo-mark {
-  background: var(--sunset);
-  color: #fff;
 }
 
 .brand-name {
@@ -104,25 +106,24 @@ async function logout() {
   border-radius: 10px;
   color: var(--ink-2);
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .tab:hover {
   color: var(--ink);
-  background: var(--bg);
+  background: var(--surface-2);
 }
 
 .tab:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 4px var(--rose-ring);
+  box-shadow: 0 0 0 4px var(--crimson-ring);
 }
 
 .tab.router-link-active {
-  background: var(--rose-soft);
-  color: var(--rose);
-  font-weight: 600;
+  background: var(--crimson-soft);
+  color: var(--coral);
 }
 
 .user {
@@ -142,7 +143,7 @@ async function logout() {
 .user-name {
   color: var(--ink);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -154,7 +155,7 @@ async function logout() {
 .logout {
   height: 38px;
   padding: 0 16px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
@@ -167,8 +168,8 @@ async function logout() {
 .logout:hover,
 .logout:focus-visible {
   outline: none;
-  border-color: var(--rose);
-  color: var(--rose);
+  border-color: var(--crimson);
+  color: var(--coral);
 }
 
 .content {

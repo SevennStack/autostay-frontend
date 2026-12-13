@@ -61,20 +61,13 @@ async function submit() {
 
 <template>
   <div class="login">
-    <aside class="art">
-      <div class="logo">
-        <span class="logo-mark">A</span>
-        AutoStay
-      </div>
-      <div class="pitch">
-        <h2>Todo tu autohotel en un solo lugar</h2>
-        <p>Habitaciones, cobros, limpieza y pedidos de las tres sucursales.</p>
-      </div>
-    </aside>
+    <span class="glow glow-1" aria-hidden="true"></span>
+    <span class="glow glow-2" aria-hidden="true"></span>
+    <span class="glow glow-3" aria-hidden="true"></span>
 
     <main class="main">
-      <form class="form" novalidate @submit.prevent="submit">
-        <div class="logo logo-mobile">
+      <form class="card" novalidate @submit.prevent="submit">
+        <div class="logo">
           <span class="logo-mark">A</span>
           AutoStay
         </div>
@@ -138,19 +131,66 @@ async function submit() {
 
 <style scoped>
 .login {
-  display: flex;
+  position: relative;
   min-height: 100vh;
-  background: var(--surface);
+  overflow: hidden;
+  background: var(--bg);
 }
 
-.art {
+/* luces difusas de fondo */
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(20px);
+}
+
+.glow-1 {
+  top: -18%;
+  right: -10%;
+  width: 640px;
+  height: 640px;
+  background: radial-gradient(circle, rgba(232, 51, 111, 0.45), transparent 65%);
+}
+
+.glow-2 {
+  bottom: -25%;
+  left: -12%;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(150, 20, 80, 0.5), transparent 65%);
+}
+
+.glow-3 {
+  top: 30%;
+  left: 40%;
+  width: 360px;
+  height: 360px;
+  background: radial-gradient(circle, rgba(255, 143, 122, 0.16), transparent 70%);
+}
+
+.main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px 16px;
+}
+
+.card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  width: 52%;
-  padding: 48px;
-  background: var(--sunset);
-  color: #fff;
+  gap: 20px;
+  width: 100%;
+  max-width: 420px;
+  padding: 40px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.7);
 }
 
 .logo {
@@ -161,46 +201,12 @@ async function submit() {
   font-weight: 700;
 }
 
-.art .logo-mark {
-  background: rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(6px);
-}
-
-.pitch h2 {
-  max-width: 420px;
-  font-size: 40px;
-  line-height: 1.12;
-}
-
-.pitch p {
-  max-width: 380px;
-  margin: 14px 0 0;
-  font-size: 17px;
-  opacity: 0.9;
-}
-
-.main {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  width: 100%;
-  max-width: 380px;
-}
-
-.form h1 {
-  font-size: 32px;
+.card h1 {
+  font-size: 30px;
 }
 
 .sub {
-  margin: 6px 0 4px;
+  margin: 6px 0 0;
   color: var(--ink-2);
 }
 
@@ -224,12 +230,12 @@ async function submit() {
   color: var(--ink-2);
   font: inherit;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .toggle:hover {
-  color: var(--rose);
+  color: var(--coral);
 }
 
 .btn {
@@ -242,23 +248,9 @@ async function submit() {
   font-size: 14px;
 }
 
-.logo-mobile {
-  display: none;
-  color: var(--ink);
-}
-
-.logo-mobile .logo-mark {
-  background: var(--sunset);
-  color: #fff;
-}
-
-@media (max-width: 860px) {
-  .art {
-    display: none;
-  }
-
-  .logo-mobile {
-    display: flex;
+@media (max-width: 520px) {
+  .card {
+    padding: 28px 22px;
   }
 }
 </style>

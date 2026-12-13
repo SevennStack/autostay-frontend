@@ -1,31 +1,34 @@
 :root {
-  --rose: #d9467a;
-  --rose-hover: #c23a6b;
-  --rose-soft: #fbe8ef;
-  --rose-ring: rgba(217, 70, 122, 0.16);
-  --plum: #2a1830;
-  --sunset: radial-gradient(120% 90% at 0% 100%, #ffb067 0%, transparent 55%),
-    radial-gradient(90% 80% at 100% 0%, #7a3fa0 0%, transparent 60%),
-    linear-gradient(135deg, #f4735f 0%, #d9467a 50%, #6d3196 100%);
-  --bg: #faf7fa;
-  --surface: #ffffff;
-  --field: #fcfafc;
-  --line: #eadfe8;
-  --ink: #2a1830;
-  --ink-2: #7b6b80;
-  --alert: #9a5b0b;
-  --alert-soft: #fdf0dc;
-  --ok: #1f7a55;
-  --danger: #c0293f;
-  --danger-soft: #fde6ea;
+  color-scheme: dark;
 
-  --estado-libre: #1f7a55;
-  --estado-reservada: #4b5fc4;
-  --estado-ocupada: #d9467a;
-  --estado-limpieza: #e08a2e;
-  --estado-mantenimiento: #7b6b80;
+  --bg: #140d13;
+  --surface: #1f141c;
+  --surface-2: #281a24;
+  --glass: rgba(34, 21, 31, 0.82);
+  --line: #3a2532;
+  --ink: #f6eef2;
+  --ink-2: #b39aa8;
 
-  --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --passion: linear-gradient(100deg, #ff7a6b 0%, #e8336f 55%, #b8125a 100%);
+  --crimson: #e8336f;
+  --crimson-hover: #f04a80;
+  --crimson-soft: rgba(232, 51, 111, 0.16);
+  --crimson-ring: rgba(232, 51, 111, 0.3);
+  --coral: #ff8f7a;
+
+  --alert: #f5b453;
+  --alert-soft: rgba(245, 180, 83, 0.14);
+  --ok: #4fd18b;
+  --danger: #ff6b81;
+  --danger-soft: rgba(255, 107, 129, 0.14);
+
+  --estado-libre: #4fd18b;
+  --estado-reservada: #8aa4ff;
+  --estado-ocupada: #e8336f;
+  --estado-limpieza: #f5b453;
+  --estado-mantenimiento: #8f7c88;
+
+  --font: 'Manrope', system-ui, sans-serif;
   --radius: 12px;
 }
 
@@ -56,11 +59,11 @@ h3 {
   margin: 0;
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 
 a {
-  color: var(--rose);
+  color: var(--coral);
 }
 
 /* Formularios */
@@ -79,9 +82,9 @@ a {
   width: 100%;
   height: 48px;
   padding: 0 14px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--bg);
   color: var(--ink);
   font: inherit;
   font-size: 16px;
@@ -89,8 +92,8 @@ a {
 
 .input:focus {
   outline: none;
-  border-color: var(--rose);
-  box-shadow: 0 0 0 4px var(--rose-ring);
+  border-color: var(--crimson);
+  box-shadow: 0 0 0 4px var(--crimson-ring);
 }
 
 .input[aria-invalid='true'] {
@@ -110,11 +113,11 @@ a {
   gap: 8px;
   height: 50px;
   padding: 0 22px;
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   font: inherit;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -125,20 +128,21 @@ a {
 
 .btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 4px var(--rose-ring);
+  box-shadow: 0 0 0 4px var(--crimson-ring);
 }
 
 .btn-primary {
-  background: var(--rose);
+  background: var(--passion);
   color: #fff;
+  box-shadow: 0 8px 24px -10px rgba(232, 51, 111, 0.7);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--rose-hover);
+  filter: brightness(1.08);
 }
 
 .btn-secondary {
-  background: var(--surface);
+  background: var(--surface-2);
   border-color: var(--line);
   color: var(--ink);
 }
@@ -178,5 +182,7 @@ a {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  font-weight: 700;
+  background: var(--passion);
+  color: #fff;
+  font-weight: 800;
 }
