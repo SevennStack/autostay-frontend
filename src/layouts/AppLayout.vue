@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { menuFor } from '@/config/navigation'
-import { roleLabel } from '@/config/roles'
 import { useSessionActivity } from '@/composables/useSessionActivity'
 
 const auth = useAuthStore()
@@ -39,7 +38,7 @@ async function logout() {
       <div class="user">
         <div class="user-info">
           <RouterLink :to="{ name: 'cambiar-contrasena' }" class="user-name">{{ displayName }}</RouterLink>
-          <span class="user-role">{{ roleLabel(auth.role) }}</span>
+          <span class="user-role">{{ auth.role }}</span>
         </div>
         <button type="button" class="logout" @click="logout">Salir</button>
       </div>

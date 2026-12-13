@@ -1,8 +1,10 @@
-const R = 'RECEPTIONIST'
-const G = 'MANAGER'
-const A = 'ADMINISTRATOR'
-const C = 'HOUSEKEEPER'
-const K = 'KITCHEN'
+import { ROLES } from './roles'
+
+const R = ROLES.RECEPTIONIST
+const G = ROLES.MANAGER
+const A = ROLES.ADMIN
+const C = ROLES.HOUSEKEEPER
+const K = ROLES.KITCHEN
 
 // Pantallas por rol según la tabla del enunciado.
 // El orden define el orden del menú; la primera de cada rol es su inicio.
