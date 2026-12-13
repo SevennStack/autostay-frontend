@@ -60,37 +60,34 @@ async function logout() {
 .topbar {
   display: flex;
   align-items: stretch;
-  gap: 28px;
-  height: 52px;
-  padding: 0 24px;
-  background: var(--dark);
+  gap: 36px;
+  height: 60px;
+  padding: 0 28px;
+  background: var(--night);
   color: #fff;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
 }
 
 .brand-name {
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 500;
 }
 
 .branch {
-  padding: 1px 7px;
-  border: 1px solid var(--dark-text);
-  border-radius: 3px;
-  color: var(--dark-text);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--night-text);
+  font-size: 14px;
 }
 
 .tabs {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   flex: 1;
   overflow-x: auto;
   scrollbar-width: none;
@@ -99,10 +96,10 @@ async function logout() {
 .tab {
   display: flex;
   align-items: center;
-  padding: 0 12px;
-  border-bottom: 3px solid transparent;
-  color: var(--dark-text);
-  font-size: 14px;
+  padding: 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--night-text);
+  font-size: 15px;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -111,16 +108,21 @@ async function logout() {
   color: #fff;
 }
 
-.tab.router-link-active {
-  border-bottom-color: var(--accent);
+.tab:focus-visible {
+  outline: none;
   color: #fff;
-  font-weight: 600;
+  background: var(--night-2);
+}
+
+.tab.router-link-active {
+  border-bottom-color: var(--brass);
+  color: #fff;
 }
 
 .user {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
   flex-shrink: 0;
 }
 
@@ -128,39 +130,45 @@ async function logout() {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .user-name {
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   text-decoration: none;
 }
 
 .user-role {
-  color: var(--dark-text);
-  font-size: 11px;
+  color: var(--night-text);
+  font-size: 13px;
 }
 
 .logout {
-  padding: 0;
-  border: none;
+  padding: 6px 12px;
+  border: 1px solid var(--night-2);
+  border-radius: var(--radius);
   background: none;
-  color: var(--dark-text);
+  color: var(--night-text);
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
   cursor: pointer;
 }
 
-.logout:hover {
+.logout:hover,
+.logout:focus-visible {
+  outline: none;
+  border-color: var(--brass);
   color: #fff;
 }
 
 .content {
   flex: 1;
-  padding: 22px 28px;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 32px 28px;
 }
 
 @media (max-width: 720px) {
@@ -174,7 +182,7 @@ async function logout() {
   }
 
   .content {
-    padding: 16px;
+    padding: 20px 16px;
   }
 }
 </style>

@@ -15,7 +15,7 @@ Consume la API REST de [autostay-backend](https://github.com/SevennStack/autosta
 
 ## Requisitos
 
-- Node.js 22.12 o superior
+- Node.js 22.18 o superior
 - Backend corriendo en `http://localhost:8080` (ver su README)
 
 ## Configuración
@@ -77,4 +77,4 @@ src/
 | axios | MIT |
 | vite | MIT |
 | @vitejs/plugin-vue | MIT |
-| @fontsource/ibm-plex-sans, @fontsource/ibm-plex-mono | OFL-1.1 |
+| @fontsource/bodoni-moda, @fontsource/jost | OFL-1.1 |

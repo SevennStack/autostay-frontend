@@ -69,21 +69,19 @@ onUnmounted(() => clearInterval(clock))
 const time = computed(() =>
   now.value.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit', hour12: false }),
 )
-const date = computed(() =>
-  now.value.toLocaleDateString('es-GT', { weekday: 'long', day: 'numeric', month: 'long' }),
-)
+const date = computed(() => {
+  const text = now.value.toLocaleDateString('es-GT', { weekday: 'long', day: 'numeric', month: 'long' })
+  return text.charAt(0).toUpperCase() + text.slice(1)
+})
 </script>
 
 <template>
   <div class="login">
     <aside class="side">
+      <p class="brand">AutoStay</p>
       <div>
-        <p class="brand">AutoStay</p>
-        <p class="side-sub">Sistema de recepción</p>
-      </div>
-      <div>
-        <p class="clock mono">{{ time }}</p>
-        <p class="side-sub">{{ date }}</p>
+        <p class="clock">{{ time }}</p>
+        <p class="date">{{ date }}</p>
       </div>
     </aside>
 
@@ -154,10 +152,10 @@ const date = computed(() =>
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: 40%;
-  max-width: 500px;
-  padding: 48px;
-  background: var(--dark);
+  width: 42%;
+  max-width: 540px;
+  padding: 56px;
+  background: var(--night);
   color: #fff;
 }
 
@@ -167,19 +165,25 @@ const date = computed(() =>
 
 .brand {
   margin: 0;
-  font-size: 28px;
-  font-weight: 700;
-}
-
-.side-sub {
-  color: var(--dark-text);
-  font-size: 15px;
+  font-family: var(--display);
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
 .clock {
-  font-size: 72px;
-  line-height: 1;
-  margin-bottom: 8px;
+  color: var(--brass);
+  font-family: var(--display);
+  font-size: 112px;
+  font-weight: 400;
+  line-height: 0.9;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.date {
+  margin-top: 14px !important;
+  color: var(--night-text);
+  font-size: 17px;
 }
 
 .main {
@@ -193,13 +197,14 @@ const date = computed(() =>
 .form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   width: 100%;
   max-width: 360px;
 }
 
 .form h1 {
-  font-size: 24px;
+  margin-bottom: 6px;
+  font-size: 34px;
 }
 
 .password {
@@ -207,33 +212,41 @@ const date = computed(() =>
 }
 
 .password .input {
-  padding-right: 76px;
+  padding-right: 84px;
 }
 
 .toggle {
   position: absolute;
   top: 50%;
-  right: 6px;
+  right: 8px;
   transform: translateY(-50%);
   padding: 4px 8px;
   border: none;
   background: none;
-  color: var(--brand);
+  color: var(--ink-2);
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
   cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--ink);
+}
+
+.btn {
+  margin-top: 6px;
 }
 
 .help {
   margin: 0;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .brand-mobile {
   display: none;
-  color: var(--brand);
+  color: var(--night);
+  font-size: 30px;
 }
 
 @media (max-width: 820px) {

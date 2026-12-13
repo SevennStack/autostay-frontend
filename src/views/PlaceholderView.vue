@@ -13,11 +13,18 @@ const route = useRoute()
 
 <style scoped>
 .title {
-  margin-bottom: 16px;
-  font-size: 22px;
+  margin-bottom: 20px;
+  font-size: 34px;
 }
 
 .empty {
+  padding: 28px;
   color: var(--ink-2);
+}
+
+@media (max-width: 720px) {
+  .title {
+    font-size: 28px;
+  }
 }
 </style>
