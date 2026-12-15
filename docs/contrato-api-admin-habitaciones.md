@@ -1,4 +1,8 @@
-# Contrato propuesto: administración de habitaciones y tarifas
+# Contrato: administración de habitaciones y tarifas
+
+> **Estado:** los endpoints de habitaciones, sucursales y tipos ya están en el backend (`develop`),
+> con listas **paginadas**. Diferencias con esta propuesta: no se puede editar una habitación
+> ocupada o reservada, ni desactivar una en limpieza. **Las tarifas todavía no tienen endpoint.**
 
 Endpoints que necesita la pantalla **Sucursales y habitaciones** (módulo 1, rol Administrador).
 El frontend ya los consume en `src/api/admin.js`; mientras no existan se usan datos

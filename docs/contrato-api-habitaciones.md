@@ -1,4 +1,9 @@
-# Contrato propuesto: habitaciones del tablero
+# Contrato: habitaciones del tablero
+
+> **Estado:** implementado en el backend (`develop`). La respuesta real viene **paginada**
+> (`content`, `page`, `size`, `totalElements`, `totalPages`, `first`, `last`); el frontend pide
+> todas las páginas de la sucursal. `stay`, `reservation` y `housekeeper` llegan en `null`
+> hasta que se integren estancias, reservas y limpieza.
 
 Endpoint que necesita la pantalla **Habitaciones** (tablero en tiempo real, módulo 3).
 El frontend ya lo consume en `src/api/rooms.js`; mientras no exista se usan datos

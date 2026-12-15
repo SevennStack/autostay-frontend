@@ -1,8 +1,11 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getRooms } from '@/api/rooms'
+import { getAllBoardRooms } from '@/api/rooms'
+import { getBranches } from '@/api/catalogs'
 import { errorCode } from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
+import { ROLES } from '@/config/roles'
 import { ROOM_STATUS, STATUS_ORDER } from '@/config/rooms'
 import { roomTiming } from '@/utils/roomTiming'
 import RoomCard from '@/components/RoomCard.vue'
@@ -12,6 +15,12 @@ const REFRESH_MS = 15_000
 const TICK_MS = 15_000
 
 const router = useRouter()
+const auth = useAuthStore()
+
+// Gerencia puede revisar cualquier sucursal; recepción solo la suya
+const canChooseBranch = computed(() => auth.role !== ROLES.RECEPTIONIST)
+const branches = ref([])
+const branchId = ref(auth.user?.branchId ?? null)
 
 const rooms = ref([])
 const loading = ref(true)
@@ -23,7 +32,7 @@ const typeFilter = ref('ALL')
 
 async function load() {
   try {
-    rooms.value = await getRooms()
+    rooms.value = await getAllBoardRooms(branchId.value)
     lastUpdate.value = Date.now()
     error.value = ''
   } catch (err) {
@@ -39,7 +48,24 @@ async function load() {
 
 let refreshTimer = null
 let tickTimer = null
-onMounted(() => {
+async function loadBranches() {
+  if (!canChooseBranch.value) return
+  try {
+    branches.value = await getBranches()
+    if (!branchId.value) branchId.value = branches.value[0]?.id ?? null
+  } catch {
+    // sin la lista de sucursales el tablero sigue mostrando la del usuario
+  }
+}
+
+function changeBranch() {
+  loading.value = true
+  rooms.value = []
+  load()
+}
+
+onMounted(async () => {
+  await loadBranches()
   load()
   refreshTimer = setInterval(load, REFRESH_MS)
   tickTimer = setInterval(() => (now.value = Date.now()), TICK_MS)
@@ -93,7 +119,18 @@ function openRoom(room) {
         <h1>Habitaciones</h1>
         <p class="updated" :class="{ stale: error }">{{ error ? 'Sin conexión' : updatedText }}</p>
       </div>
-      <button type="button" class="btn btn-secondary" :disabled="loading" @click="load">Actualizar</button>
+      <div class="head-actions">
+        <select
+          v-if="canChooseBranch && branches.length > 1"
+          v-model="branchId"
+          class="input branch"
+          aria-label="Sucursal"
+          @change="changeBranch"
+        >
+          <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+        </select>
+        <button type="button" class="btn btn-secondary" :disabled="loading" @click="load">Actualizar</button>
+      </div>
     </header>
 
     <div class="filters">
@@ -133,6 +170,9 @@ function openRoom(room) {
     <div class="layout">
       <div>
         <p v-if="loading" class="empty">Cargando habitaciones…</p>
+        <p v-else-if="!rooms.length && !error" class="empty">
+          Esta sucursal todavía no tiene habitaciones activas. El administrador puede crearlas en Sucursales y habitaciones.
+        </p>
         <p v-else-if="!visibleRooms.length && !error" class="empty">No hay habitaciones con estos filtros.</p>
         <div v-else class="grid">
           <RoomCard v-for="room in visibleRooms" :key="room.id" :room="room" :now="now" @select="openRoom" />
@@ -184,8 +224,18 @@ function openRoom(room) {
   color: var(--danger);
 }
 
-.head .btn {
+.head-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.head .btn,
+.branch {
   height: 42px;
+}
+
+.branch {
+  width: 200px;
 }
 
 .filters {

@@ -1,29 +1,39 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import AppDialog from '@/components/AppDialog.vue'
+import AppPagination from '@/components/AppPagination.vue'
 import RoomFormDialog from './RoomFormDialog.vue'
 import AdminRoomCard from './AdminRoomCard.vue'
 import { endMaintenance, getAdminRooms, setRoomActive, startMaintenance } from '@/api/admin'
 import { errorCode } from '@/api/http'
+import { ROOM_STATUS, STATUS_ORDER } from '@/config/rooms'
 
 const props = defineProps({
   branch: { type: Object, required: true },
   roomTypes: { type: Array, required: true },
 })
 
+const PAGE_SIZE = 24
+const SEARCH_PATTERN = /^[A-Za-z0-9-]{1,10}$/
+
 const ERRORS = {
-  room_in_use: 'No se puede desactivar una habitación ocupada o reservada.',
+  room_in_use: 'No se puede desactivar una habitación ocupada, reservada o en limpieza.',
   room_not_available: 'Solo se puede sacar de servicio una habitación libre.',
   room_not_in_maintenance: 'La habitación ya no está en mantenimiento.',
+  room_not_found: 'La habitación ya no existe.',
   network_error: 'No hay conexión con el servidor.',
 }
 
 const rooms = ref([])
+const pageInfo = ref({ page: 0, totalPages: 1, totalElements: 0 })
+const page = ref(0)
 const loading = ref(true)
 const message = ref({ type: '', text: '' })
-const typeFilter = ref('ALL')
+const typeFilter = ref('')
+const statusFilter = ref('')
 const showInactive = ref(false)
 const search = ref('')
+const query = ref('') // búsqueda ya validada que se manda al backend
 
 // diálogos
 const formOpen = ref(false)
@@ -33,35 +43,57 @@ const maintenanceNote = ref('')
 const noteError = ref('')
 const working = ref(false)
 
+const searchError = computed(() =>
+  search.value.trim() && !SEARCH_PATTERN.test(search.value.trim()) ? 'Solo letras, números o guiones.' : '',
+)
+
+// Los filtros y la paginación los resuelve el backend
 async function load() {
   loading.value = true
   try {
-    rooms.value = await getAdminRooms(props.branch.id)
+    const result = await getAdminRooms({
+      branchId: props.branch.id,
+      roomTypeId: typeFilter.value,
+      status: statusFilter.value,
+      active: showInactive.value ? undefined : true,
+      q: query.value,
+      page: page.value,
+      size: PAGE_SIZE,
+    })
+    rooms.value = result.content
+    pageInfo.value = result
   } catch (error) {
-    notify('error', ERRORS[errorCode(error)] ?? 'No se pudieron cargar las habitaciones.')
+    notify('error', ERRORS[errorCode(error)] ?? `No se pudieron cargar las habitaciones (${errorCode(error)}).`)
   } finally {
     loading.value = false
   }
 }
 
-watch(() => props.branch.id, load, { immediate: true })
+function reloadFromStart() {
+  page.value = 0
+  load()
+}
 
-const visibleRooms = computed(() =>
-  rooms.value
-    .filter((room) => showInactive.value || room.active)
-    .filter((room) => typeFilter.value === 'ALL' || room.roomTypeId === typeFilter.value)
-    .filter((room) => room.number.toLowerCase().includes(search.value.trim().toLowerCase()))
-    .sort((a, b) => a.number.localeCompare(b.number, 'es', { numeric: true })),
-)
+watch(() => props.branch.id, reloadFromStart, { immediate: true })
+watch([typeFilter, statusFilter, showInactive, query], reloadFromStart)
+
+// espera a que el usuario deje de escribir antes de consultar
+let searchTimer = null
+watch(search, (value) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    const text = value.trim()
+    if (!text || SEARCH_PATTERN.test(text)) query.value = text
+  }, 350)
+})
+
+function changePage(value) {
+  page.value = value
+  load()
+}
 
 function notify(type, text) {
   message.value = { type, text }
-}
-
-function replaceRoom(updated) {
-  const index = rooms.value.findIndex((room) => room.id === updated.id)
-  if (index >= 0) rooms.value[index] = updated
-  else rooms.value.push(updated)
 }
 
 function openCreate() {
@@ -75,7 +107,7 @@ function openEdit(room) {
 }
 
 function onSaved(room, wasEdit) {
-  replaceRoom(room)
+  load()
   formOpen.value = false
   notify('ok', wasEdit ? `Habitación ${room.number} actualizada.` : `Habitación ${room.number} creada.`)
 }
@@ -112,7 +144,8 @@ async function confirmAction() {
       deactivate: () => setRoomActive(room.id, false),
       activate: () => setRoomActive(room.id, true),
     }
-    replaceRoom(await calls[kind]())
+    await calls[kind]()
+    load()
     notify('ok', `La habitación ${room.number} ${ACTION_TEXT[kind].done}.`)
   } catch (error) {
     notify('error', ERRORS[errorCode(error)] ?? 'No se pudo completar la acción.')
@@ -126,10 +159,22 @@ async function confirmAction() {
 <template>
   <div class="panel-body">
     <div class="toolbar">
-      <input v-model="search" class="input search" type="search" placeholder="Buscar por número" aria-label="Buscar por número" />
+      <input
+        v-model="search"
+        class="input search"
+        type="search"
+        maxlength="10"
+        placeholder="Número o garaje"
+        aria-label="Buscar por número o garaje"
+        :aria-invalid="Boolean(searchError)"
+      />
       <select v-model="typeFilter" class="input type" aria-label="Filtrar por tipo">
-        <option value="ALL">Todos los tipos</option>
+        <option value="">Todos los tipos</option>
         <option v-for="type in roomTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
+      </select>
+      <select v-model="statusFilter" class="input type" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option v-for="status in STATUS_ORDER" :key="status" :value="status">{{ ROOM_STATUS[status].label }}</option>
       </select>
       <label class="check">
         <input v-model="showInactive" type="checkbox" />
@@ -138,16 +183,33 @@ async function confirmAction() {
       <button type="button" class="btn btn-primary new" @click="openCreate">Nueva habitación</button>
     </div>
 
+    <span v-if="searchError" class="field-error">{{ searchError }}</span>
+
     <p v-if="message.text" class="notice" :class="message.type === 'ok' ? 'notice-ok' : 'notice-error'" role="status">
       {{ message.text }}
     </p>
 
     <p v-if="loading" class="empty">Cargando habitaciones…</p>
-    <p v-else-if="!visibleRooms.length" class="empty">No hay habitaciones con estos filtros.</p>
+    <p v-else-if="!rooms.length" class="empty">
+      {{
+        pageInfo.totalElements === 0 && !query && !typeFilter && !statusFilter
+          ? 'Esta sucursal todavía no tiene habitaciones. Crea la primera con "Nueva habitación".'
+          : 'No hay habitaciones con estos filtros.'
+      }}
+    </p>
 
     <div v-else class="grid">
-      <AdminRoomCard v-for="room in visibleRooms" :key="room.id" :room="room" @select="openEdit" />
+      <AdminRoomCard v-for="room in rooms" :key="room.id" :room="room" @select="openEdit" />
     </div>
+
+    <AppPagination
+      :page="pageInfo.page"
+      :total-pages="pageInfo.totalPages"
+      :total-elements="pageInfo.totalElements"
+      label="habitaciones"
+      singular="habitación"
+      @change="changePage"
+    />
 
     <RoomFormDialog
       :open="formOpen"
@@ -216,11 +278,11 @@ async function confirmAction() {
 }
 
 .search {
-  width: 200px;
+  width: 170px;
 }
 
 .type {
-  width: 180px;
+  width: 170px;
 }
 
 .check {

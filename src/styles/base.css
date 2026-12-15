@@ -96,6 +96,11 @@ a {
   box-shadow: 0 0 0 4px var(--crimson-ring);
 }
 
+.input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .input[aria-invalid='true'] {
   border-color: var(--danger);
 }

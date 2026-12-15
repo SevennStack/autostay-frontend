@@ -1,3 +1,5 @@
+import { delay, toPage } from './paging'
+
 // Datos ficticios con la misma forma que GET /api/rooms.
 // Las horas se calculan desde "ahora" para que los contadores avancen.
 const MIN = 60_000
@@ -24,9 +26,10 @@ const ROOMS = [
   { number: '205', type: 'Suite', status: 'AVAILABLE', since: -12 },
 ]
 
-export function mockRooms() {
+export function mockBoardRooms({ roomTypeId, status, page = 0, size = 20 } = {}) {
   const rooms = ROOMS.map((room, index) => ({
     id: index + 1,
+    branchId: 1,
     number: room.number,
     garageNumber: `G${room.number}`,
     roomType: room.type,
@@ -47,6 +50,9 @@ export function mockRooms() {
     housekeeper: room.cleaning ?? null,
     maintenanceNote: room.note ?? null,
   }))
-  // simula la latencia de la red
-  return new Promise((resolve) => setTimeout(() => resolve(rooms), 300))
+  const TYPE_IDS = { Estándar: 1, Jacuzzi: 2, Suite: 3 }
+  const filtered = rooms
+    .filter((room) => !roomTypeId || TYPE_IDS[room.roomType] === Number(roomTypeId))
+    .filter((room) => !status || room.status === status)
+  return delay(toPage(filtered, { page, size }))
 }

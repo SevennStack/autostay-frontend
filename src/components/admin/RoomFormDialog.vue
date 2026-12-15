@@ -16,6 +16,10 @@ const emit = defineEmits(['close', 'saved', 'action'])
 
 const CODE_PATTERN = /^[A-Za-z0-9-]{1,10}$/
 const ERRORS = {
+  room_in_use: 'No se puede editar una habitación ocupada o reservada.',
+  invalid_room_type: 'El tipo elegido ya no existe. Recarga la página.',
+  branch_not_found: 'La sucursal ya no existe. Recarga la página.',
+  room_not_found: 'La habitación ya no existe.',
   room_number_taken: 'Ya existe una habitación con ese número en esta sucursal.',
   garage_number_taken: 'Ese garaje ya está asignado a otra habitación de esta sucursal.',
   invalid_request: 'Revisa los datos del formulario.',
@@ -28,6 +32,9 @@ const errorMessage = ref('')
 const saving = ref(false)
 
 const isEdit = computed(() => Boolean(props.room))
+// el backend no deja editar una habitación ocupada o reservada
+const locked = computed(() => isEdit.value && ['OCCUPIED', 'RESERVED'].includes(props.room.status))
+const canDeactivate = computed(() => !['OCCUPIED', 'RESERVED', 'CLEANING'].includes(props.room?.status))
 const title = computed(() => (isEdit.value ? `Editar habitación ${props.room.number}` : 'Nueva habitación'))
 
 const statusLabel = computed(() => {
@@ -78,12 +85,15 @@ async function submit() {
   <AppDialog :open="open" :title="title" @close="emit('close')">
     <form class="form" novalidate @submit.prevent="submit">
       <p class="branch">{{ branch.name }}</p>
+      <p v-if="locked" class="notice notice-warn">
+        Está {{ room.status === 'OCCUPIED' ? 'ocupada' : 'reservada' }}: podrás editarla cuando quede libre.
+      </p>
 
       <div class="row">
         <div class="field">
           <label for="room-number">Número</label>
           <input
-            id="room-number"
+            id="room-number" :disabled="locked"
             v-model.trim="form.number"
             class="input"
             maxlength="10"
@@ -95,7 +105,7 @@ async function submit() {
         <div class="field">
           <label for="room-garage">Garaje</label>
           <input
-            id="room-garage"
+            id="room-garage" :disabled="locked"
             v-model.trim="form.garageNumber"
             class="input"
             maxlength="10"
@@ -108,7 +118,7 @@ async function submit() {
 
       <div class="field">
         <label for="room-type">Tipo</label>
-        <select id="room-type" v-model="form.roomTypeId" class="input">
+        <select id="room-type" :disabled="locked" v-model="form.roomTypeId" class="input">
           <option v-for="type in roomTypes" :key="type.id" :value="type.id">
             {{ type.name }}: {{ type.description }}
           </option>
@@ -145,7 +155,15 @@ async function submit() {
             >
               Sacar de servicio
             </button>
-            <button type="button" class="link danger" @click="emit('action', 'deactivate', room)">Desactivar</button>
+            <button
+              type="button"
+              class="link danger"
+              :disabled="!canDeactivate"
+              :title="canDeactivate ? '' : 'No se puede desactivar mientras está ocupada, reservada o en limpieza'"
+              @click="emit('action', 'deactivate', room)"
+            >
+              Desactivar
+            </button>
           </template>
           <button v-else type="button" class="link" @click="emit('action', 'activate', room)">Activar</button>
         </div>
@@ -153,7 +171,7 @@ async function submit() {
 
       <div class="actions">
         <button type="button" class="btn btn-secondary" @click="emit('close')">Cancelar</button>
-        <button type="submit" class="btn btn-primary" :disabled="saving">
+        <button type="submit" class="btn btn-primary" :disabled="saving || locked">
           {{ saving ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Crear habitación' }}
         </button>
       </div>
