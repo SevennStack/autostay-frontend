@@ -10,6 +10,7 @@ const PlaceholderView = () => import('@/views/PlaceholderView.vue')
 const VIEWS = {
   habitaciones: () => import('@/views/RoomsBoardView.vue'),
   'admin-sucursales': () => import('@/views/admin/RoomsAdminView.vue'),
+  'admin-usuarios': () => import('@/views/admin/UsersAdminView.vue'),
 }
 
 const screenRoutes = SCREENS.map(({ path, name, title, roles }) => ({
