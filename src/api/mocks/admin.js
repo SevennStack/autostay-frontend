@@ -3,10 +3,11 @@ import { apiError, delay, toPage } from './paging'
 // Datos ficticios en memoria con la misma forma que la API de administración.
 // Se pierden al recargar la página.
 
+let nextBranchId = 4
 const branches = [
-  { id: 1, name: 'Sucursal Central' },
-  { id: 2, name: 'Sucursal Norte' },
-  { id: 3, name: 'Sucursal Sur' },
+  { id: 1, name: 'Sucursal Central', address: 'Zona 1, Quetzaltenango', phone: '77000000', active: true },
+  { id: 2, name: 'Sucursal Norte', address: 'Zona 6, Quetzaltenango', phone: '77000001', active: true },
+  { id: 3, name: 'Sucursal Sur', address: 'Salida a San Marcos, Quetzaltenango', phone: '77000002', active: true },
 ]
 
 const roomTypes = [
@@ -67,7 +68,52 @@ function duplicated(branchId, field, value, exceptId) {
   return rooms.some((r) => r.branchId === branchId && r[field] === value && r.id !== exceptId)
 }
 
-export const getBranches = () => delay(toPage(branches, { size: 100 }))
+// Catálogo para selectores: solo sucursales activas, con id y nombre
+export const getBranches = () =>
+  delay(toPage(branches.filter((b) => b.active).map(({ id, name }) => ({ id, name })), { size: 100 }))
+
+function withCounts(branch) {
+  const own = rooms.filter((r) => r.branchId === branch.id)
+  return { ...branch, roomCount: own.length, activeRoomCount: own.filter((r) => r.active).length }
+}
+
+export function getAdminBranches({ q, active, page = 0, size = 20 } = {}) {
+  const text = (q ?? '').toLowerCase()
+  const filtered = branches
+    .filter((b) => !text || b.name.toLowerCase().includes(text))
+    .filter((b) => active === undefined || b.active === active)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(withCounts)
+  return delay(toPage(filtered, { page, size }))
+}
+
+function nameTaken(name, exceptId) {
+  return branches.some((b) => b.name.toLowerCase() === name.toLowerCase() && b.id !== exceptId)
+}
+
+export function createBranch({ name, address, phone }) {
+  if (nameTaken(name)) return apiError(409, 'branch_name_taken')
+  const branch = { id: nextBranchId++, name, address, phone, active: true }
+  branches.push(branch)
+  return delay(withCounts(branch))
+}
+
+export function updateBranch(id, { name, address, phone }) {
+  const branch = branches.find((b) => b.id === id)
+  if (!branch) return apiError(404, 'branch_not_found')
+  if (nameTaken(name, id)) return apiError(409, 'branch_name_taken')
+  Object.assign(branch, { name, address, phone })
+  return delay(withCounts(branch))
+}
+
+export function setBranchActive(id, active) {
+  const branch = branches.find((b) => b.id === id)
+  if (!branch) return apiError(404, 'branch_not_found')
+  const busy = rooms.some((r) => r.branchId === id && ['OCCUPIED', 'RESERVED'].includes(r.status))
+  if (!active && busy) return apiError(409, 'branch_in_use')
+  branch.active = active
+  return delay(withCounts(branch))
+}
 export const getRoomTypes = () => delay(roomTypes)
 
 export function getAdminRooms({ branchId, roomTypeId, status, active, q, page = 0, size = 20 } = {}) {
