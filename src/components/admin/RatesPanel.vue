@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { getRates, saveRates } from '@/api/admin'
+import { RATES_CONNECTED, getRates, saveRates } from '@/api/admin'
 import { errorCode } from '@/api/http'
 
 const data = ref(null)
@@ -83,6 +83,10 @@ async function save() {
     <p v-if="loading" class="empty">Cargando tarifas…</p>
 
     <template v-else-if="data">
+      <p v-if="!RATES_CONNECTED" class="notice notice-warn">
+        Vista previa: el backend todavía no tiene el endpoint de tarifas, así que los cambios no se guardan en el
+        servidor.
+      </p>
       <section class="block">
         <div class="block-head">
           <h2>Tarifa por turno</h2>

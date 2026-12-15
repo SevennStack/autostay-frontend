@@ -16,7 +16,9 @@ const detail = computed(() => {
   const { room } = props
   switch (room.status) {
     case 'OCCUPIED':
-      return `${room.stay?.plate ?? 'Sin placa'}, ${SHIFT_LABELS[room.stay?.shiftCode] ?? room.stay?.shiftCode ?? ''}`
+      // el backend todavía devuelve stay = null hasta integrar las estancias
+      if (!room.stay) return 'Estancia en curso'
+      return `${room.stay.plate}, ${SHIFT_LABELS[room.stay.shiftCode] ?? room.stay.shiftCode}`
     case 'RESERVED':
       return 'Reserva pendiente de llegada'
     case 'CLEANING':

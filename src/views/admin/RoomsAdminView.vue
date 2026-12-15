@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getBranches, getRoomTypes } from '@/api/admin'
+import { getBranches, getRoomTypes } from '@/api/catalogs'
 import { errorCode } from '@/api/http'
 import AdminRoomsPanel from '@/components/admin/AdminRoomsPanel.vue'
 import RatesPanel from '@/components/admin/RatesPanel.vue'

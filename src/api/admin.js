@@ -1,24 +1,17 @@
-import http from './http'
+import http, { cleanParams } from './http'
 import * as mock from './mocks/admin'
 
-// Contrato en docs/contrato-api-admin-habitaciones.md
+// Endpoints de /api/admin/rooms (ya publicados en el backend).
+// Con VITE_USE_MOCKS=true se usan datos simulados.
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
-export async function getBranches() {
-  if (useMocks) return mock.getBranches()
-  const { data } = await http.get('/api/branches')
-  return data
-}
-
-export async function getRoomTypes() {
-  if (useMocks) return mock.getRoomTypes()
-  const { data } = await http.get('/api/room-types')
-  return data
-}
-
-export async function getAdminRooms(branchId) {
-  if (useMocks) return mock.getAdminRooms(branchId)
-  const { data } = await http.get('/api/admin/rooms', { params: { branchId } })
+/**
+ * Página de habitaciones para administración.
+ * Filtros: branchId, roomTypeId, status, active (omitir = todas), q (número o garaje), page, size.
+ */
+export async function getAdminRooms(params) {
+  if (useMocks) return mock.getAdminRooms(params)
+  const { data } = await http.get('/api/admin/rooms', { params: cleanParams(params) })
   return data
 }
 
@@ -52,14 +45,18 @@ export async function endMaintenance(id) {
   return data
 }
 
+// Las tarifas todavía no tienen endpoint en el backend: siempre usan datos simulados.
+// Contrato propuesto en docs/contrato-api-admin-habitaciones.md
+export const RATES_CONNECTED = false
+
 export async function getRates() {
-  if (useMocks) return mock.getRates()
+  if (!RATES_CONNECTED || useMocks) return mock.getRates()
   const { data } = await http.get('/api/admin/rates')
   return data
 }
 
 export async function saveRates(rates) {
-  if (useMocks) return mock.saveRates(rates)
+  if (!RATES_CONNECTED || useMocks) return mock.saveRates(rates)
   const { data } = await http.put('/api/admin/rates', rates)
   return data
 }

@@ -1,14 +1,7 @@
+import { apiError, delay, toPage } from './paging'
+
 // Datos ficticios en memoria con la misma forma que la API de administración.
 // Se pierden al recargar la página.
-
-const delay = (value) => new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), 250))
-
-// Imita un error de axios para que la pantalla lo maneje igual que uno real
-function apiError(status, code) {
-  const error = new Error(code)
-  error.response = { status, data: { code } }
-  return Promise.reject(error)
-}
 
 const branches = [
   { id: 1, name: 'Sucursal Central' },
@@ -42,6 +35,7 @@ const rooms = branches.flatMap((branch) =>
       garageNumber: `G${number}`,
       roomTypeId: typeId,
       status: 'AVAILABLE',
+      statusSince: new Date().toISOString(),
       maintenanceNote: null,
       active: true,
     }
@@ -73,17 +67,36 @@ function duplicated(branchId, field, value, exceptId) {
   return rooms.some((r) => r.branchId === branchId && r[field] === value && r.id !== exceptId)
 }
 
-export const getBranches = () => delay(branches)
+export const getBranches = () => delay(toPage(branches, { size: 100 }))
 export const getRoomTypes = () => delay(roomTypes)
 
-export function getAdminRooms(branchId) {
-  return delay(rooms.filter((r) => r.branchId === Number(branchId)).map(withType))
+export function getAdminRooms({ branchId, roomTypeId, status, active, q, page = 0, size = 20 } = {}) {
+  const text = (q ?? '').toLowerCase()
+  const filtered = rooms
+    .filter((r) => r.branchId === Number(branchId))
+    .filter((r) => !roomTypeId || r.roomTypeId === Number(roomTypeId))
+    .filter((r) => !status || r.status === status)
+    .filter((r) => active === undefined || r.active === active)
+    .filter((r) => !text || r.number.toLowerCase().includes(text) || r.garageNumber.toLowerCase().includes(text))
+    .sort((a, b) => a.number.localeCompare(b.number))
+    .map(withType)
+  return delay(toPage(filtered, { page, size }))
 }
 
 export function createRoom({ branchId, roomTypeId, number, garageNumber }) {
   if (duplicated(branchId, 'number', number)) return apiError(409, 'room_number_taken')
   if (duplicated(branchId, 'garageNumber', garageNumber)) return apiError(409, 'garage_number_taken')
-  const room = { id: nextId++, branchId, roomTypeId, number, garageNumber, status: 'AVAILABLE', maintenanceNote: null, active: true }
+  const room = {
+    id: nextId++,
+    branchId,
+    roomTypeId,
+    number,
+    garageNumber,
+    status: 'AVAILABLE',
+    statusSince: new Date().toISOString(),
+    maintenanceNote: null,
+    active: true,
+  }
   rooms.push(room)
   return delay(withType(room))
 }
@@ -91,6 +104,7 @@ export function createRoom({ branchId, roomTypeId, number, garageNumber }) {
 export function updateRoom(id, { roomTypeId, number, garageNumber }) {
   const room = rooms.find((r) => r.id === id)
   if (!room) return apiError(404, 'room_not_found')
+  if (['OCCUPIED', 'RESERVED'].includes(room.status)) return apiError(409, 'room_in_use')
   if (duplicated(room.branchId, 'number', number, id)) return apiError(409, 'room_number_taken')
   if (duplicated(room.branchId, 'garageNumber', garageNumber, id)) return apiError(409, 'garage_number_taken')
   Object.assign(room, { roomTypeId, number, garageNumber })
@@ -99,7 +113,7 @@ export function updateRoom(id, { roomTypeId, number, garageNumber }) {
 
 export function setRoomActive(id, active) {
   const room = rooms.find((r) => r.id === id)
-  if (!active && ['OCCUPIED', 'RESERVED'].includes(room.status)) return apiError(409, 'room_in_use')
+  if (!active && ['OCCUPIED', 'RESERVED', 'CLEANING'].includes(room.status)) return apiError(409, 'room_in_use')
   room.active = active
   return delay(withType(room))
 }

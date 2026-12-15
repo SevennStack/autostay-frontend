@@ -41,4 +41,11 @@ export function errorCode(error) {
   return error.response.data?.code || `http_${error.response.status}`
 }
 
+// Quita los filtros vacíos para no mandar "?q=&role=" al backend
+export function cleanParams(params) {
+  return Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''),
+  )
+}
+
 export default http
