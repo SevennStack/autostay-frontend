@@ -3,43 +3,39 @@ import { ref, watch } from 'vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import BranchFormDialog from './BranchFormDialog.vue'
-import { BRANCHES_CONNECTED, getAdminBranches, setBranchActive } from '@/api/branches'
+import { countActiveRooms, deleteBranch, getAdminBranches } from '@/api/branches'
 import { errorCode } from '@/api/http'
 
 const emit = defineEmits(['view-rooms', 'changed'])
 
 const PAGE_SIZE = 12
 const ERRORS = {
-  branch_in_use: 'No se puede desactivar: tiene habitaciones ocupadas o reservadas.',
+  branch_in_use: 'No se puede eliminar: tiene habitaciones, personal u otros registros asociados.',
   branch_not_found: 'La sucursal ya no existe.',
   network_error: 'No hay conexión con el servidor.',
 }
 
 const branches = ref([])
+const roomCounts = ref({}) // branchId -> habitaciones activas
 const pageInfo = ref({ page: 0, totalPages: 1, totalElements: 0 })
 const page = ref(0)
 const loading = ref(true)
 const message = ref({ type: '', text: '' })
 const search = ref('')
 const query = ref('')
-const showInactive = ref(false)
 
 const formOpen = ref(false)
 const editing = ref(null)
-const toggling = ref(null)
+const deleting = ref(null)
 const working = ref(false)
 
 async function load() {
   loading.value = true
   try {
-    const result = await getAdminBranches({
-      q: query.value,
-      active: showInactive.value ? undefined : true,
-      page: page.value,
-      size: PAGE_SIZE,
-    })
+    const result = await getAdminBranches({ q: query.value, page: page.value, size: PAGE_SIZE })
     branches.value = result.content
     pageInfo.value = result
+    loadRoomCounts()
   } catch (error) {
     notify('error', ERRORS[errorCode(error)] ?? `No se pudieron cargar las sucursales (${errorCode(error)}).`)
   } finally {
@@ -47,12 +43,20 @@ async function load() {
   }
 }
 
+// El conteo es informativo: si falla, la tarjeta simplemente no lo muestra
+async function loadRoomCounts() {
+  const counts = await Promise.all(
+    branches.value.map((b) => countActiveRooms(b.id).then((n) => [b.id, n]).catch(() => [b.id, null])),
+  )
+  roomCounts.value = Object.fromEntries(counts)
+}
+
 function reloadFromStart() {
   page.value = 0
   load()
 }
 
-watch([query, showInactive], reloadFromStart, { immediate: true })
+watch(query, reloadFromStart, { immediate: true })
 
 let searchTimer = null
 watch(search, (value) => {
@@ -86,41 +90,38 @@ function onSaved(branch, wasEdit) {
   load()
 }
 
-function askToggle(branch) {
+function askDelete(branch) {
   formOpen.value = false
-  toggling.value = branch
+  deleting.value = branch
 }
 
-async function confirmToggle() {
-  const branch = toggling.value
+async function confirmDelete() {
+  const branch = deleting.value
   working.value = true
   try {
-    await setBranchActive(branch.id, !branch.active)
-    notify('ok', branch.active ? `${branch.name} quedó desactivada.` : `${branch.name} quedó activa.`)
+    await deleteBranch(branch.id)
+    notify('ok', `${branch.name} fue eliminada.`)
     emit('changed')
     load()
   } catch (error) {
-    notify('error', ERRORS[errorCode(error)] ?? 'No se pudo cambiar el estado.')
+    notify('error', ERRORS[errorCode(error)] ?? 'No se pudo eliminar la sucursal.')
   } finally {
     working.value = false
-    toggling.value = null
+    deleting.value = null
   }
+}
+
+function roomsText(branchId) {
+  const count = roomCounts.value[branchId]
+  if (count === undefined || count === null) return ''
+  return count === 1 ? '1 habitación activa' : `${count} habitaciones activas`
 }
 </script>
 
 <template>
   <div class="panel-body">
-    <p v-if="!BRANCHES_CONNECTED" class="notice notice-warn">
-      Vista previa: el backend todavía no tiene los endpoints para crear o editar sucursales, así que estos datos son
-      simulados y no se guardan.
-    </p>
-
     <div class="toolbar">
       <input v-model="search" class="input search" type="search" maxlength="100" placeholder="Buscar sucursal" aria-label="Buscar sucursal" />
-      <label class="check">
-        <input v-model="showInactive" type="checkbox" />
-        Mostrar inactivas
-      </label>
       <button type="button" class="btn btn-primary new" @click="openCreate">Nueva sucursal</button>
     </div>
 
@@ -129,25 +130,19 @@ async function confirmToggle() {
     </p>
 
     <p v-if="loading" class="empty">Cargando sucursales…</p>
-    <p v-else-if="!branches.length" class="empty">No hay sucursales con estos filtros.</p>
+    <p v-else-if="!branches.length" class="empty">
+      {{ query ? 'No hay sucursales con ese nombre.' : 'Todavía no hay sucursales. Crea la primera con "Nueva sucursal".' }}
+    </p>
 
     <div v-else class="grid">
-      <article v-for="branch in branches" :key="branch.id" class="card" :class="{ inactive: !branch.active }">
-        <header class="card-head">
-          <h3>{{ branch.name }}</h3>
-          <span class="state" :class="branch.active ? 'on' : 'off'">{{ branch.active ? 'Activa' : 'Inactiva' }}</span>
-        </header>
+      <article v-for="branch in branches" :key="branch.id" class="card">
+        <h3>{{ branch.name }}</h3>
         <p class="address">{{ branch.address }}</p>
         <p class="phone">Tel. {{ branch.phone }}</p>
-        <p class="rooms">
-          <strong>{{ branch.activeRoomCount }}</strong> habitaciones activas
-          <span v-if="branch.roomCount !== branch.activeRoomCount" class="muted">de {{ branch.roomCount }}</span>
-        </p>
+        <p class="rooms">{{ roomsText(branch.id) }}</p>
         <footer class="card-actions">
           <button type="button" class="link" @click="openEdit(branch)">Editar</button>
-          <button v-if="branch.active" type="button" class="link" @click="emit('view-rooms', branch)">
-            Ver habitaciones
-          </button>
+          <button type="button" class="link" @click="emit('view-rooms', branch)">Ver habitaciones</button>
         </footer>
       </article>
     </div>
@@ -166,24 +161,19 @@ async function confirmToggle() {
       :branch="editing"
       @close="formOpen = false"
       @saved="onSaved"
-      @toggle="askToggle"
+      @delete="askDelete"
     />
 
-    <AppDialog
-      :open="Boolean(toggling)"
-      :title="toggling ? `${toggling.active ? 'Desactivar' : 'Activar'} ${toggling.name}` : ''"
-      @close="toggling = null"
-    >
-      <div v-if="toggling" class="confirm">
-        <p v-if="toggling.active">
-          Sus habitaciones dejarán de aparecer en el tablero y no se le podrá asignar personal nuevo. Su historial se
-          conserva.
+    <AppDialog :open="Boolean(deleting)" :title="deleting ? `Eliminar ${deleting.name}` : ''" @close="deleting = null">
+      <div v-if="deleting" class="confirm">
+        <p>
+          Se borrará definitivamente. Si tiene habitaciones, personal u otros registros, el sistema no lo permitirá y
+          primero tendrás que moverlos o desactivarlos.
         </p>
-        <p v-else>La sucursal y sus habitaciones activas volverán a estar disponibles.</p>
         <div class="confirm-actions">
-          <button type="button" class="btn btn-secondary" @click="toggling = null">Cancelar</button>
-          <button type="button" class="btn btn-primary" :disabled="working" @click="confirmToggle">
-            {{ working ? 'Guardando…' : toggling.active ? 'Desactivar' : 'Activar' }}
+          <button type="button" class="btn btn-secondary" @click="deleting = null">Cancelar</button>
+          <button type="button" class="btn btn-primary" :disabled="working" @click="confirmDelete">
+            {{ working ? 'Eliminando…' : 'Eliminar' }}
           </button>
         </div>
       </div>
@@ -210,21 +200,6 @@ async function confirmToggle() {
   height: 42px;
 }
 
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.check input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--crimson);
-}
-
 .new {
   height: 42px;
   margin-left: auto;
@@ -246,37 +221,13 @@ async function confirmToggle() {
   background: var(--surface);
 }
 
-.card.inactive {
-  opacity: 0.6;
-}
-
 .card p {
   margin: 0;
 }
 
-.card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+.card h3 {
   margin-bottom: 4px;
-}
-
-.card-head h3 {
   font-size: 19px;
-}
-
-.state {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.state.on {
-  color: var(--ok);
-}
-
-.state.off {
-  color: var(--ink-2);
 }
 
 .address,
@@ -286,12 +237,10 @@ async function confirmToggle() {
 }
 
 .rooms {
+  min-height: 21px;
   margin-top: 10px !important;
   font-size: 14px;
-}
-
-.muted {
-  color: var(--ink-2);
+  font-weight: 600;
 }
 
 .card-actions {

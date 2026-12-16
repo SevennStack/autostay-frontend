@@ -1,4 +1,15 @@
-# Contrato propuesto: administración de sucursales
+# Contrato: administración de sucursales
+
+> **Estado:** implementado en el backend (`develop`, PR #41) con estas diferencias respecto a
+> la propuesta, que el frontend ya respeta:
+>
+> - No hay `active`: la sucursal se **elimina** con `DELETE /api/admin/branches/{id}` y el
+>   backend responde 409 `branch_in_use` si tiene habitaciones, usuarios u otros registros.
+> - La respuesta es `{ id, name, address, phone }`, sin conteos. El frontend cuenta las
+>   habitaciones activas con `GET /api/admin/rooms?branchId=…&active=true&size=1`.
+> - El nombre es único y distingue mayúsculas; el teléfono admite hasta 20 caracteres.
+>
+> Lo que sigue es la propuesta original, como referencia.
 
 Endpoints que necesita la pestaña **Sucursales** de "Sucursales y habitaciones"
 (issue #4 HU-01-01, rol Administrador). El frontend ya los consume en `src/api/branches.js`;

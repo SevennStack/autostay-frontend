@@ -1,13 +1,12 @@
 import http, { cleanParams } from './http'
 import * as mock from './mocks/admin'
+import { getAdminRooms } from './admin'
 
-// Administración de sucursales (solo Administrador).
-// El backend todavía no publica estos endpoints: mientras BRANCHES_CONNECTED sea false
-// se usan datos simulados. Contrato en docs/contrato-api-sucursales.md
-export const BRANCHES_CONNECTED = false
-const useMocks = !BRANCHES_CONNECTED || import.meta.env.VITE_USE_MOCKS === 'true'
+// Administración de sucursales (solo Administrador): /api/admin/branches
+// Con VITE_USE_MOCKS=true se usan datos simulados.
+const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
-/** Página de sucursales. Filtros: q (nombre), active (omitir = todas), page, size. */
+/** Página de sucursales. Filtros: q (nombre), page, size, sort (name | id), direction. */
 export async function getAdminBranches(params) {
   if (useMocks) return mock.getAdminBranches(params)
   const { data } = await http.get('/api/admin/branches', { params: cleanParams(params) })
@@ -27,8 +26,14 @@ export async function updateBranch(id, changes) {
   return data
 }
 
-export async function setBranchActive(id, active) {
-  if (useMocks) return mock.setBranchActive(id, active)
-  const { data } = await http.patch(`/api/admin/branches/${id}/active`, { active })
-  return data
+// Borrado físico: el backend responde 409 branch_in_use si tiene habitaciones, personal u otros registros
+export async function deleteBranch(id) {
+  if (useMocks) return mock.deleteBranch(id)
+  await http.delete(`/api/admin/branches/${id}`)
+}
+
+// El backend no devuelve el conteo: se pide una página de 1 y se usa el total
+export async function countActiveRooms(branchId) {
+  const page = await getAdminRooms({ branchId, active: true, size: 1 })
+  return page.totalElements
 }

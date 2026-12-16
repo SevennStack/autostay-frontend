@@ -9,11 +9,11 @@ const props = defineProps({
   branch: { type: Object, default: null }, // null = crear
 })
 
-const emit = defineEmits(['close', 'saved', 'toggle'])
+const emit = defineEmits(['close', 'saved', 'delete'])
 
 const PHONE_PATTERN = /^[0-9+\- ]{8,20}$/
 const ERRORS = {
-  branch_name_taken: 'Ya existe una sucursal con ese nombre.',
+  branch_name_taken: 'Ya existe una sucursal con ese nombre (distingue mayúsculas).',
   branch_not_found: 'La sucursal ya no existe.',
   invalid_request: 'Revisa los datos del formulario.',
   network_error: 'No hay conexión con el servidor.',
@@ -99,14 +99,10 @@ async function submit() {
 
       <section v-if="isEdit" class="service">
         <div>
-          <p class="service-title">{{ branch.active ? 'Sucursal activa' : 'Sucursal inactiva' }}</p>
-          <p class="service-note">
-            {{ branch.active ? 'Aparece en el tablero y en los selectores.' : 'No aparece en el tablero ni se le puede asignar personal.' }}
-          </p>
+          <p class="service-title">Eliminar sucursal</p>
+          <p class="service-note">Solo se puede si no tiene habitaciones, personal ni otros registros.</p>
         </div>
-        <button type="button" class="link" :class="{ danger: branch.active }" @click="emit('toggle', branch)">
-          {{ branch.active ? 'Desactivar' : 'Activar' }}
-        </button>
+        <button type="button" class="link danger" @click="emit('delete', branch)">Eliminar</button>
       </section>
 
       <p v-if="errorMessage" class="notice notice-error" role="alert">{{ errorMessage }}</p>
