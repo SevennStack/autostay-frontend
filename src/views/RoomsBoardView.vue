@@ -106,8 +106,10 @@ const updatedText = computed(() => {
 })
 
 function openRoom(room) {
-  if (room.status === 'AVAILABLE' || room.status === 'OCCUPIED') {
-    router.push({ name: 'entradas-salidas', query: { habitacion: room.id } })
+  if (room.status === 'AVAILABLE') {
+    router.push({ name: 'entradas-salidas', query: { tab: 'entrada', habitacion: room.id } })
+  } else if (room.status === 'OCCUPIED') {
+    router.push({ name: 'entradas-salidas', query: { tab: 'salida', habitacion: room.id } })
   }
 }
 </script>
