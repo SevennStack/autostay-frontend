@@ -4,6 +4,7 @@ import { onMounted, ref, watch } from 'vue'
 const props = defineProps({
   open: { type: Boolean, default: false },
   title: { type: String, required: true },
+  wide: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['close'])
@@ -21,7 +22,7 @@ onMounted(() => sync(props.open))
 
 <template>
   <!-- <dialog> nativo: atrapa el foco y se cierra con Escape -->
-  <dialog ref="dialog" class="dialog" @close="emit('close')">
+  <dialog ref="dialog" class="dialog" :class="{ wide }" @close="emit('close')">
     <header class="dialog-head">
       <h2>{{ title }}</h2>
       <button type="button" class="close" aria-label="Cerrar" @click="emit('close')">×</button>
@@ -39,6 +40,10 @@ onMounted(() => sync(props.open))
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+}
+
+.dialog.wide {
+  width: min(680px, calc(100vw - 32px));
 }
 
 .dialog::backdrop {

@@ -10,6 +10,7 @@ const PlaceholderView = () => import('@/views/PlaceholderView.vue')
 const VIEWS = {
   habitaciones: () => import('@/views/RoomsBoardView.vue'),
   'entradas-salidas': () => import('@/views/StaysView.vue'),
+  reservas: () => import('@/views/ReservationsView.vue'),
   caja: () => import('@/views/CashView.vue'),
   'admin-sucursales': () => import('@/views/admin/RoomsAdminView.vue'),
   'admin-usuarios': () => import('@/views/admin/UsersAdminView.vue'),
