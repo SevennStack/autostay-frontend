@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { RATES_CONNECTED, getRates, saveRates } from '@/api/admin'
+import { getRates, saveRates } from '@/api/admin'
 import { errorCode } from '@/api/http'
 
 const data = ref(null)
@@ -71,7 +71,12 @@ async function save() {
     fill(response)
     message.value = { type: 'ok', text: 'Tarifas guardadas. Se aplican a las estancias que empiecen desde hoy.' }
   } catch (error) {
-    message.value = { type: 'error', text: `No se pudieron guardar las tarifas (${errorCode(error)}).` }
+    const code = errorCode(error)
+    const text =
+      code === 'invalid_request'
+        ? 'Revisa los montos: deben ser mayores que cero y los recargos estar entre 0 y 100 %.'
+        : `No se pudieron guardar las tarifas (${code}).`
+    message.value = { type: 'error', text }
   } finally {
     saving.value = false
   }
@@ -83,10 +88,6 @@ async function save() {
     <p v-if="loading" class="empty">Cargando tarifas…</p>
 
     <template v-else-if="data">
-      <p v-if="!RATES_CONNECTED" class="notice notice-warn">
-        Vista previa: el backend todavía no tiene el endpoint de tarifas, así que los cambios no se guardan en el
-        servidor.
-      </p>
       <section class="block">
         <div class="block-head">
           <h2>Tarifa por turno</h2>

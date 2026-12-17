@@ -5,6 +5,7 @@ import { getBranches, getRoomTypes } from '@/api/catalogs'
 import { errorCode } from '@/api/http'
 import AdminRoomsPanel from '@/components/admin/AdminRoomsPanel.vue'
 import RatesPanel from '@/components/admin/RatesPanel.vue'
+import BranchesPanel from '@/components/admin/BranchesPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -13,25 +14,45 @@ const branches = ref([])
 const roomTypes = ref([])
 const branchId = ref(null)
 const error = ref('')
+const notice = ref('')
+
+const TABS = [
+  { id: 'habitaciones', label: 'Habitaciones' },
+  { id: 'sucursales', label: 'Sucursales' },
+  { id: 'tarifas', label: 'Tarifas' },
+]
 
 // la pestaña queda en la URL para poder recargar sin perderla
 const tab = computed({
-  get: () => (route.query.tab === 'tarifas' ? 'tarifas' : 'habitaciones'),
+  get: () => (TABS.some((t) => t.id === route.query.tab) ? route.query.tab : 'habitaciones'),
   set: (value) => router.replace({ query: { ...route.query, tab: value } }),
 })
 
 const branch = computed(() => branches.value.find((b) => b.id === branchId.value))
 
-onMounted(async () => {
+async function loadCatalogs() {
   try {
     const [branchList, typeList] = await Promise.all([getBranches(), getRoomTypes()])
     branches.value = branchList
     roomTypes.value = typeList
-    branchId.value = branches.value[0]?.id ?? null
+    if (!branches.value.some((b) => b.id === branchId.value)) branchId.value = branches.value[0]?.id ?? null
   } catch (err) {
     error.value = `No se pudo cargar la información (${errorCode(err)}).`
   }
-})
+}
+
+onMounted(loadCatalogs)
+
+// "Ver habitaciones" desde una tarjeta de sucursal
+function viewRooms(selected) {
+  notice.value = ''
+  if (!branches.value.some((b) => b.id === selected.id)) {
+    notice.value = `${selected.name} todavía no existe en el servidor.`
+    return
+  }
+  branchId.value = selected.id
+  tab.value = 'habitaciones'
+}
 </script>
 
 <template>
@@ -44,16 +65,24 @@ onMounted(async () => {
     </header>
 
     <nav class="tabs" aria-label="Secciones">
-      <button type="button" :class="{ active: tab === 'habitaciones' }" @click="tab = 'habitaciones'">
-        Habitaciones
+      <button
+        v-for="t in TABS"
+        :key="t.id"
+        type="button"
+        :class="{ active: tab === t.id }"
+        :aria-current="tab === t.id ? 'page' : undefined"
+        @click="tab = t.id"
+      >
+        {{ t.label }}
       </button>
-      <button type="button" :class="{ active: tab === 'tarifas' }" @click="tab = 'tarifas'">Tarifas</button>
     </nav>
 
+    <p v-if="notice" class="notice notice-warn">{{ notice }}</p>
     <p v-if="error" class="notice notice-error">{{ error }}</p>
 
     <template v-else>
       <AdminRoomsPanel v-if="tab === 'habitaciones' && branch" :branch="branch" :room-types="roomTypes" />
+      <BranchesPanel v-else-if="tab === 'sucursales'" @view-rooms="viewRooms" @changed="loadCatalogs" />
       <RatesPanel v-else-if="tab === 'tarifas'" />
     </template>
   </section>

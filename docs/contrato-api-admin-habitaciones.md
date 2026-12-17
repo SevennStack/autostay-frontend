@@ -2,7 +2,8 @@
 
 > **Estado:** los endpoints de habitaciones, sucursales y tipos ya están en el backend (`develop`),
 > con listas **paginadas**. Diferencias con esta propuesta: no se puede editar una habitación
-> ocupada o reservada, ni desactivar una en limpieza. **Las tarifas todavía no tienen endpoint.**
+> ocupada o reservada, ni desactivar una en limpieza. Las tarifas (`GET/PUT /api/admin/rates`)
+> también están implementadas (PR #42) con la misma forma de esta propuesta.
 
 Endpoints que necesita la pantalla **Sucursales y habitaciones** (módulo 1, rol Administrador).
 El frontend ya los consume en `src/api/admin.js`; mientras no existan se usan datos
