@@ -43,7 +43,7 @@ const router = createRouter({
         {
           path: 'cuenta/contrasena',
           name: 'cambiar-contrasena',
-          component: PlaceholderView,
+          component: () => import('@/views/ChangePasswordView.vue'),
           meta: { title: 'Cambiar contraseña', roles: ALL_ROLES },
         },
         {
