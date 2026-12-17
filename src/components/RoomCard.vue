@@ -16,13 +16,16 @@ const detail = computed(() => {
   const { room } = props
   switch (room.status) {
     case 'OCCUPIED':
-      // el backend todavía devuelve stay = null hasta integrar las estancias
       if (!room.stay) return 'Estancia en curso'
-      return `${room.stay.plate}, ${SHIFT_LABELS[room.stay.shiftCode] ?? room.stay.shiftCode}`
+      // el tablero no trae la placa: solo hace falta el turno (datos mínimos del cliente)
+      return [room.stay.plate, `Turno de ${(SHIFT_LABELS[room.stay.shiftCode] ?? room.stay.shiftCode).toLowerCase()}`]
+        .filter(Boolean)
+        .join(', ')
     case 'RESERVED':
       return 'Reserva pendiente de llegada'
     case 'CLEANING':
-      return room.housekeeper ?? 'Sin camarera asignada'
+      if (room.cleaning?.status === 'IN_PROGRESS') return `${room.housekeeper ?? 'Camarera'} limpiando`
+      return room.housekeeper ? `Asignada a ${room.housekeeper}` : 'Sin camarera asignada'
     case 'MAINTENANCE':
       return room.maintenanceNote ?? 'Fuera de servicio'
     default:

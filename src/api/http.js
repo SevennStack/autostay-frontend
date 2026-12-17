@@ -16,6 +16,15 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler
 }
 
+// Para conexiones que no pasan por axios (el canal de eventos del tablero)
+export function getToken() {
+  return token
+}
+
+export function notifyUnauthorized() {
+  onUnauthorized()
+}
+
 http.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

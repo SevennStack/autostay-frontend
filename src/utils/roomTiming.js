@@ -23,7 +23,10 @@ export function roomTiming(room, now) {
       }
     }
     case 'RESERVED': {
-      if (!room.reservation?.expiresAt) return { text: 'Reservada', tone: 'normal' }
+      if (!room.reservation?.expectedArrivalAt) return { text: 'Reservada', tone: 'normal' }
+      if (!room.reservation.expiresAt) {
+        return { text: `Llega a las ${formatClock(room.reservation.expectedArrivalAt)}`, tone: 'normal' }
+      }
       const left = minutesUntil(room.reservation.expiresAt, now)
       if (left < 0) return { text: 'Reserva vencida', tone: 'danger', urgency: left }
       return {
@@ -32,8 +35,10 @@ export function roomTiming(room, now) {
         urgency: left,
       }
     }
-    case 'CLEANING':
-      return { text: `En limpieza hace ${formatMinutes(minutesSince(room.statusSince, now))}`, tone: 'normal' }
+    case 'CLEANING': {
+      const since = room.cleaning?.startedAt ?? room.statusSince
+      return { text: `En limpieza hace ${formatMinutes(minutesSince(since, now))}`, tone: 'normal' }
+    }
     case 'MAINTENANCE':
       return { text: `Desde las ${formatClock(room.statusSince)}`, tone: 'normal' }
     default:
