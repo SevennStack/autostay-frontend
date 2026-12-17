@@ -16,5 +16,6 @@ export const SHIFT_LABELS = {
   NIGHT: 'Noche',
 }
 
-// Solo para resaltar en pantalla; el cobro lo calcula el backend
+// Respaldo para resaltar en pantalla si el servidor no manda stay.shiftAlert.
+// El umbral oficial es shift_alert_minutes en system_configuration (V18).
 export const ALERT_BEFORE_MINUTES = 15

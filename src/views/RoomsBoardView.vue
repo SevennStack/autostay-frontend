@@ -10,7 +10,8 @@ import { ROOM_STATUS, STATUS_ORDER } from '@/config/rooms'
 import { roomTiming } from '@/utils/roomTiming'
 import RoomCard from '@/components/RoomCard.vue'
 
-// Mientras no haya WebSocket/SSE en el backend, se consulta cada 15 s
+// Fuente de actualización: se vuelve a pedir el tablero cada 15 s y al regresar a la
+// pestaña, así una entrada, salida o limpieza hecha en otra sesión aparece sin recargar
 const REFRESH_MS = 15_000
 const TICK_MS = 15_000
 
@@ -64,15 +65,21 @@ function changeBranch() {
   load()
 }
 
+function refreshWhenVisible() {
+  if (document.visibilityState === 'visible') load()
+}
+
 onMounted(async () => {
   await loadBranches()
   load()
   refreshTimer = setInterval(load, REFRESH_MS)
   tickTimer = setInterval(() => (now.value = Date.now()), TICK_MS)
+  document.addEventListener('visibilitychange', refreshWhenVisible)
 })
 onUnmounted(() => {
   clearInterval(refreshTimer)
   clearInterval(tickTimer)
+  document.removeEventListener('visibilitychange', refreshWhenVisible)
 })
 
 const counts = computed(() => {

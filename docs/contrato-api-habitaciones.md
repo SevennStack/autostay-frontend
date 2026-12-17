@@ -2,8 +2,8 @@
 
 > **Estado:** implementado en el backend (`develop`). La respuesta real viene **paginada**
 > (`content`, `page`, `size`, `totalElements`, `totalPages`, `first`, `last`); el frontend pide
-> todas las páginas de la sucursal. `stay`, `reservation` y `housekeeper` llegan en `null`
-> hasta que se integren estancias, reservas y limpieza.
+> todas las páginas de la sucursal. **Falta (ST-03-01):** `stay`, `reservation` y `housekeeper`
+> todavía llegan en `null`; ver "Llenar el tablero desde `v_room_board`" al final.
 
 Endpoint que necesita la pantalla **Habitaciones** (tablero en tiempo real, módulo 3).
 El frontend ya lo consume en `src/api/rooms.js`; mientras no exista se usan datos
@@ -78,3 +78,43 @@ Mismo formato que el resto de la API: `{ "code": "..." }`.
 Por ahora el frontend vuelve a pedir `GET /api/rooms` cada 15 segundos. Si después se
 agrega WebSocket o SSE, basta con emitir un evento cuando cambie una habitación y el
 frontend recargará la lista.
+
+## Llenar el tablero desde `v_room_board` (pendiente, ST-03-01)
+
+Desde el check-in real (`POST /api/stays/check-in`) ya hay estancias activas, pero el tablero no
+las muestra: una habitación ocupada sale sin tiempo restante y sin alerta. La vista `v_room_board`
+(V18) ya calcula todo lo necesario; basta con que `GET /api/rooms` la lea y llene los objetos:
+
+| Campo de la respuesta | Columna de `v_room_board` |
+|---|---|
+| `stay.id` | `stay_id` |
+| `stay.plate` | `masked_license_plate` para roles distintos de recepción y gerencia; `license_plate` para ellos (RN-07) |
+| `stay.shiftCode` | `stay_shift_code` |
+| `stay.checkInAt` | `check_in_at` |
+| `stay.expectedCheckOutAt` | `scheduled_end_at` |
+| `stay.remainingMinutes` (nuevo) | `remaining_minutes` |
+| `stay.shiftAlert` (nuevo) | `shift_alert`: `ON_TIME`, `EXPIRING_SOON` o `EXPIRED` |
+| `reservation.expectedArrivalAt` | `expected_arrival_at` |
+| `reservation.expiresAt` | `expected_arrival_at` + tolerancia de inasistencia de la configuración |
+| `housekeeper` | Nombre de la camarera de la `cleaning_task` abierta de la habitación (cuando exista limpieza) |
+| `maintenanceNote` | `maintenance_note` (ya se envía) |
+
+```json
+"stay": {
+  "id": 503, "plate": "P-***812", "shiftCode": "3H",
+  "checkInAt": "2026-12-17T14:52:00Z", "expectedCheckOutAt": "2026-12-17T17:52:00Z",
+  "remainingMinutes": 12, "shiftAlert": "EXPIRING_SOON"
+}
+```
+
+El frontend ya usa `shiftAlert` para el color y la lista de alertas, así el umbral sale de
+`shift_alert_minutes` y no del código. Si no llega, usa 15 minutos de respaldo. El tiempo
+restante en pantalla se recalcula con `expectedCheckOutAt` para que avance entre consultas.
+
+### Fuente de actualización
+
+Hoy el frontend vuelve a pedir el tablero cada 15 s y al regresar a la pestaña, con lo que una
+entrada, salida, limpieza, falla o reserva hecha en otra sesión aparece sin recargar. Si el equipo
+agrega eventos del servidor (SSE en `GET /api/rooms/events`, con el token en el encabezado
+`Authorization` usando `fetch` y no `EventSource`), basta con que cada evento diga qué habitación
+cambió para que el frontend recargue de inmediato.
