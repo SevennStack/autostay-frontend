@@ -14,6 +14,7 @@ const VIEWS = {
   pedidos: () => import('@/views/OrdersView.vue'),
   caja: () => import('@/views/CashView.vue'),
   reportes: () => import('@/views/ReportsView.vue'),
+  bitacora: () => import('@/views/AuditLogView.vue'),
   limpieza: () => import('@/views/HousekeepingView.vue'),
   fallas: () => import('@/views/FaultReportView.vue'),
   'admin-sucursales': () => import('@/views/admin/RoomsAdminView.vue'),
