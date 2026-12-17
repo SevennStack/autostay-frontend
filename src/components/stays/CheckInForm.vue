@@ -3,15 +3,23 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAllBoardRooms } from '@/api/rooms'
 import { getRoomTypes } from '@/api/catalogs'
-import { STAYS_CONNECTED, createStay, getStayShifts } from '@/api/stays'
+import { checkIn, getStayShifts } from '@/api/stays'
 import { quoteStay } from '@/api/pricing'
 import { errorCode } from '@/api/http'
 import { expectedCheckOut, formatClock, toLocalIso } from '@/utils/time'
 import { formatQ } from '@/utils/money'
 
 const PLATE_PATTERN = /^[A-Z0-9-]{5,10}$/
+const CODE_PATTERN = /^[A-Z0-9-]{4,12}$/
 const ERRORS = {
-  room_not_available: 'Otra recepcionista acaba de ocupar esa habitación. Elige otra; la lista ya se actualizó.',
+  room_not_available: 'Esa habitación ya no está libre: otra recepcionista la ocupó o pasó a limpieza. Elige otra; la lista ya se actualizó.',
+  customer_identifier_conflict: 'La placa y el código pertenecen a clientes distintos. Usa solo uno de los dos.',
+  customer_identifier_required: 'Ingresa la placa o el código del cliente.',
+  invalid_license_plate: 'La placa no tiene un formato válido.',
+  invalid_anonymous_code: 'El código admite como máximo 12 caracteres.',
+  outside_stay_shift_schedule: 'El turno noche solo se vende de 22:00 a 06:00.',
+  pricing_configuration_not_found: 'No hay tarifa configurada para ese tipo y turno.',
+  forbidden: 'Solo recepción puede registrar entradas de su sucursal.',
   invalid_request: 'Revisa los datos de la entrada.',
   network_error: 'No hay conexión con el servidor.',
 }
@@ -30,7 +38,7 @@ const shifts = ref([])
 const loading = ref(true)
 const loadError = ref('')
 
-const form = reactive({ roomId: null, idMode: 'plate', plate: '', shiftId: null })
+const form = reactive({ roomId: null, idMode: 'plate', plate: '', code: '', shiftId: null })
 const plateError = ref('')
 const submitError = ref('')
 const saving = ref(false)
@@ -97,18 +105,31 @@ async function refreshQuote() {
 watch([roomTypeId, () => form.shiftId], refreshQuote)
 
 watch(
-  () => form.plate,
-  (value) => {
-    const upper = value.toUpperCase()
-    if (upper !== value) form.plate = upper
+  () => [form.plate, form.code],
+  ([plate, code]) => {
+    if (plate !== plate.toUpperCase()) form.plate = plate.toUpperCase()
+    if (code !== code.toUpperCase()) form.code = code.toUpperCase()
   },
 )
 
+// Código corto y fácil de dictar para el cliente que no quiere dar su placa (RN-07)
+function generateCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const values = crypto.getRandomValues(new Uint32Array(8))
+  const raw = Array.from(values, (v) => chars[v % chars.length]).join('')
+  form.code = `${raw.slice(0, 4)}-${raw.slice(4)}`
+}
+
 function validate() {
-  plateError.value =
-    form.idMode === 'plate' && !PLATE_PATTERN.test(form.plate.trim())
-      ? 'De 5 a 10 caracteres: letras, números o guion. Ejemplo: P-123ABC.'
-      : ''
+  if (form.idMode === 'plate') {
+    plateError.value = PLATE_PATTERN.test(form.plate.trim())
+      ? ''
+      : 'De 5 a 10 caracteres: letras, números o guion. Ejemplo: P-123ABC.'
+  } else {
+    plateError.value = CODE_PATTERN.test(form.code.trim())
+      ? ''
+      : 'De 4 a 12 caracteres: letras, números o guion. Puedes generar uno.'
+  }
   return !plateError.value && form.roomId && form.shiftId
 }
 
@@ -117,11 +138,13 @@ async function submit() {
   if (!validate()) return
   saving.value = true
   try {
-    created.value = await createStay({
+    const result = await checkIn({
       roomId: form.roomId,
       stayShiftId: form.shiftId,
-      plate: form.idMode === 'plate' ? form.plate.trim() : null,
+      licensePlate: form.idMode === 'plate' ? form.plate.trim() : null,
+      anonymousCode: form.idMode === 'anonymous' ? form.code.trim() : null,
     })
+    created.value = { ...result, anonymousCode: form.idMode === 'anonymous' ? form.code.trim() : null }
   } catch (error) {
     const code = errorCode(error)
     submitError.value = ERRORS[code] ?? `No se pudo registrar la entrada (${code}).`
@@ -137,6 +160,7 @@ async function submit() {
 function newEntry() {
   created.value = null
   form.plate = ''
+  form.code = ''
   loadRooms().then(() => {
     form.roomId = availableRooms.value[0]?.id ?? null
   })
@@ -145,11 +169,6 @@ function newEntry() {
 
 <template>
   <div class="checkin">
-    <p v-if="!STAYS_CONNECTED" class="notice notice-warn">
-      Vista previa: el precio viene del servidor, pero el registro de entradas todavía no existe en el backend, así que
-      la entrada no se guarda.
-    </p>
-
     <p v-if="loading" class="empty">Preparando la entrada…</p>
     <p v-else-if="loadError" class="notice notice-error">{{ loadError }}</p>
 
@@ -158,13 +177,15 @@ function newEntry() {
       <h2>Entrada registrada</h2>
       <p>
         Habitación <strong>{{ selectedRoom?.number }}</strong>, turno de {{ selectedShift?.name.toLowerCase() }}.
-        Salida prevista a las <strong>{{ checkOut ? formatClock(checkOut.toISOString()) : '' }}</strong>.
+        Entró a las <strong>{{ formatClock(created.checkInAt) }}</strong> y su turno vence a las
+        <strong>{{ formatClock(created.scheduledEndAt) }}</strong>.
       </p>
       <p v-if="created.anonymousCode">
-        Código anónimo para el cliente: <strong class="code">{{ created.anonymousCode }}</strong>
+        Código del cliente: <strong class="code">{{ created.anonymousCode }}</strong>. Que lo guarde para sus próximas
+        visitas.
       </p>
-      <p v-if="created.frequentCustomerDiscount" class="ok">
-        Cliente frecuente: es su visita n.º {{ created.visitsThisMonth }} del mes. Se aplica 10 % de descuento al salir.
+      <p v-if="Number(created.surchargePercentage) > 0" class="muted">
+        Se aplicó el recargo del día de {{ Number(created.surchargePercentage) }} %.
       </p>
       <div class="done-actions">
         <button type="button" class="btn btn-secondary" @click="router.push({ name: 'habitaciones' })">
@@ -217,7 +238,24 @@ function newEntry() {
           />
           <span v-if="plateError" class="field-error">{{ plateError }}</span>
         </div>
-        <p v-else class="hint">El sistema genera un código para el cliente al registrar la entrada.</p>
+        <div v-else class="field">
+          <label for="checkin-code">Código del cliente</label>
+          <div class="code-row">
+            <input
+              id="checkin-code"
+              v-model.trim="form.code"
+              class="input plate"
+              maxlength="12"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="AB12-CD34"
+              :aria-invalid="Boolean(plateError)"
+            />
+            <button type="button" class="btn btn-secondary" @click="generateCode">Generar</button>
+          </div>
+          <span v-if="plateError" class="field-error">{{ plateError }}</span>
+          <span v-else class="hint">Si el cliente ya tiene código, escríbelo para que cuenten sus visitas.</span>
+        </div>
 
         <fieldset class="field">
           <legend>Turno</legend>
@@ -439,6 +477,15 @@ dd {
 
 .done p {
   margin: 0;
+}
+
+.code-row {
+  display: flex;
+  gap: 8px;
+}
+
+.code-row .btn {
+  height: 48px;
 }
 
 .code {

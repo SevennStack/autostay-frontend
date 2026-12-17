@@ -1,18 +1,50 @@
-# Contrato propuesto: registro de entradas (check-in)
+# Contrato: registro de entradas (check-in)
 
-Lo que necesita la pestaña **Entrada** de "Entradas y salidas" (módulo 2, Recepcionista).
-El frontend ya consume estos endpoints en `src/api/stays.js`; mientras no existan,
-`STAYS_CONNECTED = false` y se usan datos simulados. El precio de la vista previa ya usa
-el endpoint real `POST /api/pricing/quote`.
+Lo que usa la pestaña **Entrada** de "Entradas y salidas" (módulo 2, Recepcionista).
+Servicio en `src/api/stays.js`.
 
-## 1. Catálogo de turnos para recepción
+## 1. Registrar la entrada (ya existe)
 
-Hoy los turnos solo se pueden leer dentro de `GET /api/admin/rates`, que es exclusivo del
-Administrador. Recepción necesita un catálogo propio (pequeño, sin paginar):
+### `POST /api/stays/check-in`
+
+Roles: Recepcionista, solo en su sucursal.
+
+```json
+{ "roomId": 1, "stayShiftId": 1, "licensePlate": "P-123ABC", "anonymousCode": null }
+```
+
+- Se envía la placa, el código anónimo o ambos (RN-07). El frontend manda uno de los dos;
+  el código lo puede escribir la recepcionista o generarlo la pantalla.
+- La hora de entrada la pone el servidor.
+
+Respuesta 201:
+
+```json
+{
+  "stayId": 501, "roomId": 1, "customerId": 33, "stayShiftId": 1,
+  "checkInAt": "2026-12-17T21:30:00Z", "scheduledEndAt": "2026-12-18T00:30:00Z",
+  "rateId": 4, "overtimeRateId": 1, "surchargePercentage": 0, "status": "ACTIVE"
+}
+```
+
+| Estado | `code` | Cómo lo muestra la pantalla |
+|---|---|---|
+| 409 | `room_not_available` | Aviso de que otra recepcionista la ocupó o no está libre, y recarga las libres (RN-03, doble asignación) |
+| 409 | `customer_identifier_conflict` | La placa y el código son de clientes distintos |
+| 400 | `customer_identifier_required`, `invalid_license_plate`, `invalid_anonymous_code` | Mensaje junto al formulario |
+| 400 | `outside_stay_shift_schedule` | El turno noche solo se vende de 22:00 a 06:00 |
+| 403 | `forbidden` | Rol sin permiso o sucursal ajena |
+| 404 | `room_not_found`, `pricing_configuration_not_found` | Mensaje con el código |
+
+## 2. Catálogo de turnos para recepción (pendiente)
+
+Hoy los turnos solo se leen dentro de `GET /api/admin/rates`, exclusivo del Administrador.
+Mientras no exista este endpoint, `SHIFTS_CONNECTED = false` y el frontend usa el mismo
+catálogo sembrado en `stay_shift` (V10), con los mismos `id`.
 
 ### `GET /api/stay-shifts`
 
-Roles: Administrador, Gerente, Recepcionista.
+Roles: Administrador, Gerente, Recepcionista. Sin paginar.
 
 ```json
 [
@@ -22,57 +54,3 @@ Roles: Administrador, Gerente, Recepcionista.
 ```
 
 Es el mismo `StayShiftResponse` que ya devuelve `/api/admin/rates`.
-
-## 2. Registrar la entrada
-
-### `POST /api/stays`
-
-Roles: Recepcionista (y Gerente si el equipo lo decide). La sucursal sale del usuario autenticado.
-
-```json
-{ "roomId": 1, "stayShiftId": 1, "plate": "P-123ABC" }
-```
-
-- `plate`: placa del vehículo (`^[A-Z0-9-]{5,10}$`, igual que `customer.license_plate`).
-  Si va en `null`, el backend crea o reutiliza un cliente con **código anónimo** y lo devuelve (RN-07).
-- La hora de entrada la pone el servidor; no la manda el cliente.
-- El precio del turno se calcula y se **guarda en la estancia** con las tarifas vigentes, para
-  que el cobro de salida no cambie si después se modifican las tarifas.
-
-Respuesta 201:
-
-```json
-{
-  "id": 501,
-  "roomId": 1,
-  "stayShiftCode": "3H",
-  "plate": "P-***BC",
-  "anonymousCode": null,
-  "checkInAt": "2026-12-16T21:30:00Z",
-  "expectedCheckOutAt": "2026-12-17T00:30:00Z",
-  "visitsThisMonth": 5,
-  "frequentCustomerDiscount": true
-}
-```
-
-- `plate` ya enmascarada según el rol (RN-07).
-- `visitsThisMonth` y `frequentCustomerDiscount`: para avisar en recepción que al salir se
-  aplicará el descuento por cliente frecuente (a partir de la 5.ª visita del mes).
-
-### Errores
-
-| Estado | `code` | Cuándo |
-|---|---|---|
-| 409 | `room_not_available` | La habitación no está `AVAILABLE` o la tomó otra recepcionista en ese instante (RN-03, escenario de doble asignación) |
-| 400 | `invalid_request` | Placa con formato inválido, turno inexistente |
-| 400 | `outside_stay_shift_schedule` | Turno noche fuera de 22:00–06:00 |
-| 403 | `forbidden` | Habitación de otra sucursal o rol sin permiso |
-| 404 | `room_not_found` | La habitación no existe |
-
-## Concurrencia (escenario de la demo)
-
-Dos recepcionistas asignan la misma habitación a la vez: una gana y la otra recibe
-`409 room_not_available`. Según `backend-conventions.md`: transacción `READ COMMITTED`,
-`SELECT … FOR UPDATE` sobre la fila de `room`, comprobar `status = 'AVAILABLE'`, crear la
-estancia y cambiar el estado a `OCCUPIED` en la misma transacción. El frontend, al recibir
-el 409, muestra el aviso y recarga la lista de habitaciones libres.

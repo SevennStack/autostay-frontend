@@ -12,18 +12,23 @@ let nextStayId = 1
 
 export const getStayShifts = () => delay(stayShifts)
 
-export function createStay({ roomId, stayShiftId, plate }) {
+// Misma forma que CheckInResponse del backend
+export function checkIn({ roomId, stayShiftId, licensePlate }) {
   // simula el conflicto cuando otra recepcionista ocupa la habitación primero
-  if (plate === 'P-OCUPADA') return apiError(409, 'room_not_available')
+  if (licensePlate === 'P-OCUPADA') return apiError(409, 'room_not_available')
   const shift = stayShifts.find((s) => s.id === stayShiftId)
+  const checkInAt = new Date()
+  const minutes = shift?.durationMinutes ?? 480
   return delay({
-    id: nextStayId++,
+    stayId: nextStayId++,
     roomId,
-    stayShiftCode: shift?.code,
-    plate: plate ? `${plate.slice(0, 2)}***${plate.slice(-2)}` : null,
-    anonymousCode: plate ? null : `ANON-${String(1000 + nextStayId)}`,
-    checkInAt: new Date().toISOString(),
-    visitsThisMonth: 1,
-    frequentCustomerDiscount: false,
+    customerId: 1,
+    stayShiftId,
+    checkInAt: checkInAt.toISOString(),
+    scheduledEndAt: new Date(checkInAt.getTime() + minutes * 60_000).toISOString(),
+    rateId: 1,
+    overtimeRateId: 1,
+    surchargePercentage: 0,
+    status: 'ACTIVE',
   })
 }
