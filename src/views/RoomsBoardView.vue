@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getAllBoardRooms } from '@/api/rooms'
+import { getBoardSnapshot } from '@/api/rooms'
 import { getBranches } from '@/api/catalogs'
 import { errorCode } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
@@ -9,11 +9,13 @@ import { ROLES } from '@/config/roles'
 import { ROOM_STATUS, STATUS_ORDER } from '@/config/rooms'
 import { roomTiming } from '@/utils/roomTiming'
 import RoomCard from '@/components/RoomCard.vue'
+import { useBoardEvents } from '@/composables/useBoardEvents'
 
-// Fuente de actualización: se vuelve a pedir el tablero cada 15 s y al regresar a la
-// pestaña, así una entrada, salida o limpieza hecha en otra sesión aparece sin recargar
-const REFRESH_MS = 15_000
-const TICK_MS = 15_000
+// Fuente de actualización: el canal SSE /api/rooms/events avisa cada cambio y se vuelve a
+// pedir el tablero. Si el canal se cae, se consulta cada 30 s mientras reconecta.
+const FALLBACK_MS = 30_000
+const TICK_MS = 5_000
+const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -28,13 +30,32 @@ const loading = ref(true)
 const error = ref('')
 const lastUpdate = ref(null)
 const now = ref(Date.now())
+const clockOffset = ref(0) // diferencia con la hora del servidor, para que el contador no dependa del reloj local
+const alertMinutes = ref(null)
 const statusFilter = ref('ALL')
 const typeFilter = ref('ALL')
 
+// Los avisos pueden llegar en ráfaga: si ya hay una consulta en curso se deja una sola
+// pendiente, y una respuesta vieja nunca reemplaza a una más nueva
+let loadingNow = false
+let pending = false
+let requestId = 0
+
 async function load() {
+  if (loadingNow) {
+    pending = true
+    return
+  }
+  loadingNow = true
+  const current = ++requestId
   try {
-    rooms.value = await getAllBoardRooms(branchId.value)
+    const snapshot = await getBoardSnapshot(branchId.value)
+    if (current !== requestId) return
+    rooms.value = snapshot.rooms
+    if (snapshot.serverTime) clockOffset.value = new Date(snapshot.serverTime).getTime() - Date.now()
+    alertMinutes.value = snapshot.shiftAlertMinutes
     lastUpdate.value = Date.now()
+    now.value = Date.now() + clockOffset.value
     error.value = ''
   } catch (err) {
     const code = errorCode(err)
@@ -44,8 +65,15 @@ async function load() {
         : `No se pudieron cargar las habitaciones (${code}).`
   } finally {
     loading.value = false
+    loadingNow = false
+    if (pending) {
+      pending = false
+      load()
+    }
   }
 }
+
+const events = useBoardEvents(() => load())
 
 let refreshTimer = null
 let tickTimer = null
@@ -62,7 +90,9 @@ async function loadBranches() {
 function changeBranch() {
   loading.value = true
   rooms.value = []
-  load()
+  requestId++
+  if (useMocks) load()
+  else events.connect(branchId.value)
 }
 
 function refreshWhenVisible() {
@@ -71,9 +101,13 @@ function refreshWhenVisible() {
 
 onMounted(async () => {
   await loadBranches()
-  load()
-  refreshTimer = setInterval(load, REFRESH_MS)
-  tickTimer = setInterval(() => (now.value = Date.now()), TICK_MS)
+  // primero se abre el canal: su board-ready dispara la primera consulta
+  if (useMocks) load()
+  else events.connect(branchId.value)
+  refreshTimer = setInterval(() => {
+    if (!events.live.value) load()
+  }, FALLBACK_MS)
+  tickTimer = setInterval(() => (now.value = Date.now() + clockOffset.value), TICK_MS)
   document.addEventListener('visibilitychange', refreshWhenVisible)
 })
 onUnmounted(() => {
@@ -108,7 +142,8 @@ const alerts = computed(() =>
 
 const updatedText = computed(() => {
   if (!lastUpdate.value) return ''
-  const seconds = Math.max(0, Math.round((now.value - lastUpdate.value) / 1000))
+  if (events.live.value) return 'En vivo: los cambios aparecen solos'
+  const seconds = Math.max(0, Math.round((now.value - clockOffset.value - lastUpdate.value) / 1000))
   return seconds < 60 ? `Actualizado hace ${seconds} s` : `Actualizado hace ${Math.round(seconds / 60)} min`
 })
 
