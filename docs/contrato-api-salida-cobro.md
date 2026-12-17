@@ -82,37 +82,36 @@ Q30 de tiempo extra, total Q150.
 
 ## 4. Cerrar la salida con su cobro
 
-### `POST /api/stays/{id}/check-out`
+Sigue el diseño que ya tiene el backend: `BillingUseCase.createCharge` (interno) emite el cobro y
+los pagos se registran aparte con `POST /api/payments/charges/{chargeId}`, que **ya existe**.
 
-Roles: Recepcionista con caja abierta. En una sola transacción: recalcula el cobro, crea el
-`charge` y los `payment`, marca los pedidos como cobrados, cierra la estancia (`COMPLETED`),
-pasa la habitación a `CLEANING` y crea la tarea de limpieza (RN-03).
+### `POST /api/stays/{id}/check-out` (falta)
 
-```json
-{
-  "payments": [
-    { "paymentMethodId": 1, "amount": 100.00, "receivedAmount": 200.00, "reference": null },
-    { "paymentMethodId": 2, "amount": 50.00, "receivedAmount": null, "reference": "123456" }
-  ]
-}
-```
+Roles: Recepcionista con caja abierta. Sin cuerpo: todo lo decide el servidor. En una
+transacción: bloquea la estancia, rechaza pedidos sin entregar (RN-05), obtiene la caja abierta,
+toma consumos y anticipo de sus módulos y llama a `createCharge`. Responde 201 con el cobro
+emitido (los mismos campos de la vista previa más `chargeId`, `receiptNumber`, `chargedAt` y
+`cashierName`).
 
-- La suma de `amount` debe ser igual al total recalculado.
-- `receivedAmount` solo para efectivo, para devolver el cambio.
-- `reference` opcional; si falta, el servidor simula una autorización.
+### `POST /api/payments/charges/{chargeId}` (ya existe)
 
-Respuesta 201: el comprobante, con todos los campos de la vista previa más:
+El frontend registra cada método de pago:
 
 ```json
-{
-  "chargeId": 88, "receiptNumber": "C-001043", "chargedAt": "2026-12-17T18:32:05Z",
-  "cashierName": "Recepción 1",
-  "payments": [
-    { "method": "Efectivo", "isCash": true, "amount": 100.00, "receivedAmount": 200.00, "change": 100.00, "reference": null },
-    { "method": "Tarjeta", "isCash": false, "amount": 50.00, "receivedAmount": 50.00, "change": 0, "reference": "123456" }
-  ]
-}
+{ "amount": 100.00, "paymentMethodCode": "CASH", "cashRegisterShiftId": 12 }
 ```
+
+Respuesta 201: `{ payment, receipt: { paymentReceiptNumber, chargeReceiptNumber, … }, balanceDue }`.
+
+Cuando `balanceDue` llega a 0, el backend completa la salida: `check_out_at`, estancia
+`COMPLETED`, habitación `CLEANING` y tarea de limpieza (RN-03). Si el equipo prefiere un paso
+explícito, basta con `POST /api/stays/{id}/complete` después del último pago.
+
+El cambio en efectivo lo muestra el frontend con lo recibido; no se manda al servidor.
+
+### `GET /api/payment-methods` (falta)
+
+Mientras no exista, el frontend usa los códigos sembrados en `payment_method` (`CASH`, `CARD`, `TRANSFER`).
 
 ### Errores
 
