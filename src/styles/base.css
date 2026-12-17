@@ -196,3 +196,265 @@ a {
   color: #fff;
   font-weight: 800;
 }
+
+/* Estructura común de las pantallas */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.page-head h1 {
+  font-size: 30px;
+}
+
+.page-sub {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbar .input {
+  width: auto;
+  min-width: 170px;
+  height: 42px;
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.empty-state {
+  margin: 0;
+  padding: 28px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  color: var(--ink-2);
+}
+
+/* Pestañas */
+.tab-bar {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab-bar button {
+  flex-shrink: 0;
+  margin-bottom: -1px;
+  padding: 10px 16px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab-bar button:hover {
+  color: var(--ink);
+}
+
+.tab-bar button.active {
+  border-bottom-color: var(--crimson);
+  color: var(--ink);
+}
+
+.tab-bar button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--crimson-ring);
+  border-radius: 8px 8px 0 0;
+}
+
+/* Opciones excluyentes con aspecto de botones */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.choices label.active {
+  border-color: var(--crimson);
+  background: var(--crimson-soft);
+  color: var(--ink);
+}
+
+.choices label:focus-within {
+  box-shadow: 0 0 0 4px var(--crimson-ring);
+}
+
+.choices input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Tablas */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Estado corto junto a un registro */
+.tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tag-ok {
+  background: rgba(79, 209, 139, 0.14);
+  color: var(--ok);
+}
+
+.tag-warn {
+  background: var(--alert-soft);
+  color: var(--alert);
+}
+
+.tag-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.tag-info {
+  background: rgba(138, 164, 255, 0.14);
+  color: var(--estado-reservada);
+}
+
+.text-btn {
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--coral);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.text-btn:hover {
+  text-decoration: underline;
+}
+
+.text-btn.danger {
+  color: var(--danger);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .page-head h1 {
+    font-size: 26px;
+  }
+
+  .toolbar .input {
+    flex: 1 1 100%;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Al imprimir (comprobantes y reportes en PDF) solo sale el contenido marcado */
+@media print {
+  :root {
+    --ink: #111;
+    --ink-2: #555;
+    --line: #ccc;
+    --surface: #fff;
+    --surface-2: #f2f2f2;
+    --ok: #111;
+    --coral: #b8125a;
+  }
+
+  body {
+    background: #fff;
+    color: #111;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

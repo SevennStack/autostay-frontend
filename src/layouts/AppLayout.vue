@@ -24,7 +24,7 @@ async function logout() {
 
 <template>
   <div class="shell">
-    <header class="topbar">
+    <header class="topbar no-print">
       <div class="brand">
         <LogoMark />
         <span class="brand-name">AutoStay</span>
