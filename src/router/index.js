@@ -13,6 +13,7 @@ const VIEWS = {
   reservas: () => import('@/views/ReservationsView.vue'),
   pedidos: () => import('@/views/OrdersView.vue'),
   caja: () => import('@/views/CashView.vue'),
+  'supervision-limpieza': () => import('@/views/SupervisionView.vue'),
   reportes: () => import('@/views/ReportsView.vue'),
   bitacora: () => import('@/views/AuditLogView.vue'),
   limpieza: () => import('@/views/HousekeepingView.vue'),
