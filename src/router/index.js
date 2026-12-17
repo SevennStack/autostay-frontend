@@ -23,6 +23,7 @@ const VIEWS = {
   'admin-usuarios': () => import('@/views/admin/UsersAdminView.vue'),
   'admin-productos': () => import('@/views/admin/ProductsAdminView.vue'),
   'admin-inventario': () => import('@/views/admin/InventoryAdminView.vue'),
+  'admin-reglas': () => import('@/views/admin/RulesAdminView.vue'),
 }
 
 const screenRoutes = SCREENS.map(({ path, name, title, roles }) => ({
