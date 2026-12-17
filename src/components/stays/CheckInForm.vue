@@ -8,9 +8,8 @@ import { quoteStay } from '@/api/pricing'
 import { errorCode } from '@/api/http'
 import { expectedCheckOut, formatClock, toLocalIso } from '@/utils/time'
 import { formatQ } from '@/utils/money'
+import { CODE_HINT, CODE_PATTERN, PLATE_HINT, PLATE_PATTERN, generateCustomerCode } from '@/utils/customer'
 
-const PLATE_PATTERN = /^[A-Z0-9-]{5,10}$/
-const CODE_PATTERN = /^[A-Z0-9-]{4,12}$/
 const ERRORS = {
   room_not_available: 'Esa habitación ya no está libre: otra recepcionista la ocupó o pasó a limpieza. Elige otra; la lista ya se actualizó.',
   customer_identifier_conflict: 'La placa y el código pertenecen a clientes distintos. Usa solo uno de los dos.',
@@ -112,23 +111,15 @@ watch(
   },
 )
 
-// Código corto y fácil de dictar para el cliente que no quiere dar su placa (RN-07)
 function generateCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const values = crypto.getRandomValues(new Uint32Array(8))
-  const raw = Array.from(values, (v) => chars[v % chars.length]).join('')
-  form.code = `${raw.slice(0, 4)}-${raw.slice(4)}`
+  form.code = generateCustomerCode()
 }
 
 function validate() {
   if (form.idMode === 'plate') {
-    plateError.value = PLATE_PATTERN.test(form.plate.trim())
-      ? ''
-      : 'De 5 a 10 caracteres: letras, números o guion. Ejemplo: P-123ABC.'
+    plateError.value = PLATE_PATTERN.test(form.plate.trim()) ? '' : PLATE_HINT
   } else {
-    plateError.value = CODE_PATTERN.test(form.code.trim())
-      ? ''
-      : 'De 4 a 12 caracteres: letras, números o guion. Puedes generar uno.'
+    plateError.value = CODE_PATTERN.test(form.code.trim()) ? '' : CODE_HINT
   }
   return !plateError.value && form.roomId && form.shiftId
 }
