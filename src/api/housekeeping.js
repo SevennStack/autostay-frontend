@@ -45,3 +45,40 @@ export async function getMyFaultReports() {
   const { data } = await http.get('/api/fault-reports/mine')
   return data
 }
+
+// Supervisión (gerencia): tareas de la sucursal, asignación y seguimiento de fallas
+
+// { status } acepta varios separados por coma: PENDING, ASSIGNED, IN_PROGRESS, COMPLETED
+export async function getBranchCleaningTasks(params = {}) {
+  if (useMocks) return mock.getBranchCleaningTasks(params)
+  const { data } = await http.get('/api/cleaning-tasks', { params })
+  return data
+}
+
+// Camareras activas de la sucursal con cuántas tareas abiertas tienen
+export async function getHousekeepers() {
+  if (useMocks) return mock.getHousekeepers()
+  const { data } = await http.get('/api/housekeepers')
+  return data
+}
+
+// 409 cleaning_task_already_completed si ya terminó
+export async function assignTask(id, housekeeperId) {
+  if (useMocks) return mock.assignTask(id, housekeeperId)
+  const { data } = await http.patch(`/api/cleaning-tasks/${id}/assignee`, { housekeeperId })
+  return data
+}
+
+// Fallas de la sucursal: { status } OPEN, IN_REPAIR, RESOLVED
+export async function getFaultReports(params = {}) {
+  if (useMocks) return mock.getFaultReports(params)
+  const { data } = await http.get('/api/fault-reports', { params })
+  return data
+}
+
+// IN_REPAIR o RESOLVED; al resolver, la habitación vuelve a Libre
+export async function updateFaultStatus(id, status, resolutionNotes) {
+  if (useMocks) return mock.updateFaultStatus(id, status, resolutionNotes)
+  const { data } = await http.patch(`/api/fault-reports/${id}/status`, { status, resolutionNotes })
+  return data
+}

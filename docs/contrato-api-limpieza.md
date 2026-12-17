@@ -71,3 +71,39 @@ limpieza. La respuesta incluye `roomStatus` para avisarlo en pantalla.
 
 Reportes de la camarera con `status` `OPEN`, `IN_REPAIR` o `RESOLVED`. La reparación la cierra
 administración con el `DELETE /api/admin/rooms/{id}/maintenance` que ya existe.
+
+## Supervisión de gerencia (pantalla Limpieza)
+
+Gerente de la sucursal (403 para los demás). Respaldan la asignación del módulo 7.
+
+### `GET /api/cleaning-tasks?status=PENDING,ASSIGNED,IN_PROGRESS,COMPLETED`
+
+Tareas de la sucursal; las completadas, solo las de hoy. Mismos campos que `/mine` más
+`housekeeperId` y `housekeeperName`.
+
+### `GET /api/housekeepers`
+
+Camareras activas de la sucursal con su carga: `[ { "id": 21, "fullName": "Rosa Pérez", "openTasks": 2 } ]`.
+
+### `PATCH /api/cleaning-tasks/{id}/assignee`
+
+```json
+{ "housekeeperId": 22 }
+```
+
+Asigna o reasigna (`assigned_by` = gerente, `assigned_at` = ahora; `PENDING → ASSIGNED`).
+409 `cleaning_task_already_completed` si ya terminó; 404 `housekeeper_not_found` si no es una camarera activa de la sucursal.
+
+### `GET /api/fault-reports?status=OPEN|IN_REPAIR|RESOLVED`
+
+Fallas de la sucursal con `reportedByName`.
+
+### `PATCH /api/fault-reports/{id}/status`
+
+```json
+{ "status": "RESOLVED", "resolutionNotes": "Se cambió la bomba del jacuzzi." }
+```
+
+`OPEN → IN_REPAIR → RESOLVED` (o directo a `RESOLVED`). Al resolver guarda `resolved_by`,
+`resolved_at` y las notas, y devuelve la habitación de `MAINTENANCE` a `AVAILABLE` si no tiene
+otra falla abierta. 409 `invalid_fault_status` si el cambio no corresponde.

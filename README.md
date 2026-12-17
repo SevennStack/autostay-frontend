@@ -63,6 +63,7 @@ cada pantalla están en `docs/`.
 | Caja | Recepcionista, Gerente | `cash.js` | Conectada (turnos y resumen simulados: `STAFF_SHIFTS_CONNECTED`, `CASH_SUMMARY_CONNECTED`) | `contrato-api-caja.md` |
 | Reservas | Recepcionista | `reservations.js` (`RESERVATIONS_CONNECTED`) | Simulada | `contrato-api-reservas.md` |
 | Pedidos y cocina | Recepcionista, Cocina | `orders.js` (`ORDERS_CONNECTED`) | Simulada | `contrato-api-pedidos.md` |
+| Limpieza (supervisión) | Gerente | `housekeeping.js` (`HOUSEKEEPING_CONNECTED`) | Simulada | `contrato-api-limpieza.md` |
 | Mis tareas y fallas | Camarera | `housekeeping.js` (`HOUSEKEEPING_CONNECTED`) | Simulada | `contrato-api-limpieza.md` |
 | Reportes | Gerente | `reports.js` (`REPORTS_CONNECTED`) | Simulada | `contrato-api-reportes.md` |
 | Bitácora | Gerente | `audit.js` (`AUDIT_CONNECTED`) | Simulada | `contrato-api-bitacora.md` |
