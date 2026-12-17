@@ -1,19 +1,24 @@
 import { ALERT_BEFORE_MINUTES } from '@/config/rooms'
 import { formatClock, formatMinutes, minutesSince, minutesUntil } from './time'
 
+// Alerta de turno que calcula el servidor con shift_alert_minutes (vista v_room_board)
+const SERVER_TONES = { ON_TIME: 'normal', EXPIRING_SOON: 'warn', EXPIRED: 'danger' }
+
 /**
  * Texto de tiempo de una habitación y su nivel de urgencia:
  * 'normal', 'warn' (por vencer) o 'danger' (vencido).
+ * Si el servidor manda shiftAlert se usa esa; si no, el umbral local de respaldo.
  */
 export function roomTiming(room, now) {
   switch (room.status) {
     case 'OCCUPIED': {
       if (!room.stay?.expectedCheckOutAt) return { text: 'Sin hora de salida', tone: 'normal' }
       const left = minutesUntil(room.stay.expectedCheckOutAt, now)
+      const serverTone = SERVER_TONES[room.stay.shiftAlert]
       if (left < 0) return { text: `Tiempo extra +${formatMinutes(-left)}`, tone: 'danger', urgency: left }
       return {
         text: `Quedan ${formatMinutes(left)}`,
-        tone: left <= ALERT_BEFORE_MINUTES ? 'warn' : 'normal',
+        tone: serverTone ?? (left <= ALERT_BEFORE_MINUTES ? 'warn' : 'normal'),
         urgency: left,
       }
     }
