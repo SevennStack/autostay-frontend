@@ -1,45 +1,79 @@
 import http, { cleanParams } from './http'
 import * as mock from './mocks/inventory'
 
-// El backend todavía no publica el inventario (HU-08-01). Mientras INVENTORY_CONNECTED sea
-// false se usan datos simulados. Contrato en docs/contrato-api-inventario.md
-export const INVENTORY_CONNECTED = false
-const useMocks = !INVENTORY_CONNECTED || import.meta.env.VITE_USE_MOCKS === 'true'
+// El inventario ya existe en el backend (/api/admin/inventory). Falta el ajuste por conteo
+// físico (ADJUSTMENT): mientras ADJUSTMENTS_CONNECTED sea false la pantalla no lo ofrece.
+// Contrato en docs/contrato-api-inventario.md
+export const INVENTORY_CONNECTED = true
+export const ADJUSTMENTS_CONNECTED = false
+const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
-// Existencias de una sucursal: { branchId, q, belowMinimum }
-export async function getInventory(params) {
-  if (useMocks) return mock.getInventory(params)
-  const { data } = await http.get('/api/admin/inventory', { params: cleanParams(params) })
-  return data
+// El backend responde lowStock; las pantallas usan belowMinimum
+function toRow(balance) {
+  return { ...balance, belowMinimum: balance.belowMinimum ?? balance.lowStock }
+}
+
+function withUser(item) {
+  return { ...item, userName: item.userName ?? (item.userId ? `Usuario ${item.userId}` : '—') }
+}
+
+// Existencias de una sucursal, los que están bajo el mínimo primero: { branchId, q, belowMinimum }
+export async function getInventory({ branchId, q, belowMinimum } = {}) {
+  if (useMocks) return mock.getInventory({ branchId, q, belowMinimum })
+  const { data } = await http.get('/api/admin/inventory', {
+    params: cleanParams({ branchId, q, lowStock: belowMinimum || undefined, size: 100, sort: 'productName' }),
+  })
+  return data.content.map(toRow).sort((a, b) => b.belowMinimum - a.belowMinimum)
 }
 
 /**
- * Entrada de mercadería (ENTRY, cantidad positiva) o ajuste por conteo (ADJUSTMENT, puede ser negativo).
- * { branchId, productId, type, quantity, note }. Devuelve la existencia actualizada.
- * 400 negative_stock si el ajuste dejaría la existencia bajo cero.
+ * Agrega un producto al inventario de la sucursal con existencia cero.
+ * 409 inventory_already_exists, 404 active_product_not_found
  */
-export async function registerMovement(movement) {
-  if (useMocks) return mock.registerMovement(movement)
-  const { data } = await http.post('/api/admin/inventory/movements', movement)
-  return data
+export async function initializeProduct(branchId, productId, minimumStock) {
+  if (useMocks) return mock.initializeProduct(branchId, productId, minimumStock)
+  const { data } = await http.post(`/api/admin/inventory/${branchId}/${productId}`, { minimumStock })
+  return toRow(data)
+}
+
+/**
+ * ENTRY: mercadería que entra (cantidad positiva). ADJUSTMENT: conteo físico, todavía sin endpoint.
+ * { branchId, productId, type, quantity, note }. Devuelve la existencia actualizada.
+ */
+export async function registerMovement({ branchId, productId, type, quantity, note }) {
+  if (useMocks || (type === 'ADJUSTMENT' && !ADJUSTMENTS_CONNECTED)) {
+    return mock.registerMovement({ branchId, productId, type, quantity, note })
+  }
+  if (type === 'ADJUSTMENT') {
+    await http.post(`/api/admin/inventory/${branchId}/${productId}/adjustments`, { quantity, note })
+  } else {
+    await http.post(`/api/admin/inventory/${branchId}/${productId}/entries`, { quantity, note })
+  }
+  // la entrada devuelve el movimiento; la pantalla necesita la existencia nueva
+  const { data } = await http.get(`/api/admin/inventory/${branchId}/${productId}`)
+  return toRow(data)
 }
 
 export async function updateMinimumStock(branchId, productId, minimumStock) {
   if (useMocks) return mock.updateMinimumStock(branchId, productId, minimumStock)
   const { data } = await http.put(`/api/admin/inventory/${branchId}/${productId}/minimum`, { minimumStock })
-  return data
+  return toRow(data)
 }
 
-// Historial paginado: { branchId, productId, type, page, size }
+// Historial paginado, lo más reciente primero: { branchId, productId, type, page, size }
 export async function getMovements(params) {
   if (useMocks) return mock.getMovements(params)
-  const { data } = await http.get('/api/admin/inventory/movements', { params: cleanParams(params) })
-  return data
+  const { data } = await http.get('/api/admin/inventory/movements', {
+    params: cleanParams({ ...params, sort: 'movedAt', direction: 'DESC' }),
+  })
+  return { ...data, content: data.content.map(withUser) }
 }
 
-// Alertas de stock mínimo (stock_alert): { branchId, resolved }
+// Alertas de stock mínimo, abiertas y resueltas: { branchId, resolved }
 export async function getStockAlerts(params) {
   if (useMocks) return mock.getStockAlerts(params)
-  const { data } = await http.get('/api/admin/inventory/alerts', { params: cleanParams(params) })
-  return data
+  const { data } = await http.get('/api/admin/inventory/alerts', {
+    params: cleanParams({ ...params, size: 100, sort: 'createdAt', direction: 'DESC' }),
+  })
+  return data.content
 }

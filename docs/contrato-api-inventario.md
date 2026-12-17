@@ -1,72 +1,44 @@
-# Contrato propuesto: inventario
+# Contrato: inventario
 
-Lo que necesita la pantalla **Inventario** (módulo 8, Administrador). El frontend ya lo consume
-en `src/api/inventory.js`; mientras no exista, `INVENTORY_CONNECTED = false` y se usan datos
-simulados. Las sucursales del selector ya vienen de `GET /api/branches`.
+Pantalla **Inventario** (módulo 8, Administrador). Servicio en `src/api/inventory.js`.
 
-Tablas: `inventory`, `inventory_movement`, `stock_alert` (V12). Solo Administrador (403 para los demás).
+## Ya existe en el backend (`/api/admin/inventory`, ver `docs/inventory.md` del backend)
 
-## Existencias
+| Lo que hace la pantalla | Endpoint |
+|---|---|
+| Existencias de la sucursal (bajo el mínimo primero) | `GET /api/admin/inventory?branchId=&lowStock=&size=100&sort=productName` |
+| Agregar un producto con existencia 0 | `POST /api/admin/inventory/{branchId}/{productId}` `{ minimumStock }` |
+| Entrada de mercadería | `POST /api/admin/inventory/{branchId}/{productId}/entries` `{ quantity, note }` |
+| Cambiar el mínimo | `PUT /api/admin/inventory/{branchId}/{productId}/minimum` `{ minimumStock }` |
+| Movimientos | `GET /api/admin/inventory/movements?branchId=&type=&sort=movedAt&direction=DESC` |
+| Alertas | `GET /api/admin/inventory/alerts?branchId=&sort=createdAt&direction=DESC` |
 
-### `GET /api/admin/inventory?branchId=1`
+El frontend adapta `lowStock` a `belowMinimum` y, tras una entrada, vuelve a leer la existencia
+con `GET /api/admin/inventory/{branchId}/{productId}`. Probado con el backend local: una entrada
+que devuelve la existencia al mínimo resuelve la alerta.
 
-Sin paginar (el catálogo es pequeño). Los que están bajo el mínimo primero.
+## Lo que falta en el backend
 
-```json
-[
-  { "productId": 8, "productName": "Alitas BBQ", "categoryName": "Cocina", "productActive": true,
-    "stock": 4, "minimumStock": 6, "belowMinimum": true }
-]
-```
+### 1. Catálogo de productos (HU-06-01)
 
-## Movimientos
+"Agregar producto" lista los productos activos del catálogo (`contrato-api-pedidos.md`). Mientras
+`PRODUCTS_CONNECTED` sea `false` el botón no aparece, porque los `id` de ejemplo no existen en la base.
 
-### `POST /api/admin/inventory/movements`
+### 2. Ajuste por conteo físico (`ADJUSTMENTS_CONNECTED = false`)
 
-```json
-{ "branchId": 1, "productId": 8, "type": "ENTRY", "quantity": 24, "note": "Compra al proveedor" }
-```
+El backend no expone ajustes (solo los muestra en el historial). Para corregir una existencia
+después de un conteo físico:
 
-- `ENTRY`: cantidad positiva (mercadería que entra).
-- `ADJUSTMENT`: diferencia de un conteo físico, positiva o negativa, con nota obligatoria.
-- Las salidas (`EXIT`) no se registran aquí: las crea la entrega de un pedido en cocina.
-
-En una transacción: inserta el `inventory_movement`, actualiza `inventory.stock` y, por el
-trigger de V12, crea el `stock_alert` si queda bajo el mínimo. Una existencia que vuelve al
-mínimo o más marca las alertas abiertas como resueltas. Responde la fila de existencias actualizada.
-
-| Estado | `code` | Cuándo |
-|---|---|---|
-| 400 | `negative_stock` | El ajuste dejaría la existencia bajo cero (`CHECK stock >= 0`) |
-| 400 | `invalid_request` | Cantidad cero, no entera o entrada negativa |
-| 404 | `inventory_not_found` | El producto no está en el inventario de la sucursal |
-
-### `GET /api/admin/inventory/movements?branchId=1&productId=&type=&page=0&size=20`
-
-Paginado, del más reciente al más antiguo:
+### `POST /api/admin/inventory/{branchId}/{productId}/adjustments`
 
 ```json
-{ "id": 2, "productId": 8, "productName": "Alitas BBQ", "type": "EXIT", "quantity": -2,
-  "movedAt": "2026-12-17T16:45:00Z", "note": "Pedido 68", "userName": "Cocina" }
+{ "quantity": -2, "note": "Latas golpeadas" }
 ```
 
-## Mínimo
+Cantidad entera distinta de cero (positiva si sobran, negativa si faltan) y nota obligatoria.
+Registra un movimiento `ADJUSTMENT`, aplica el cambio con `FOR UPDATE` y, por el trigger de V12,
+genera o resuelve la alerta. 400 `negative_stock` si dejaría la existencia bajo cero.
 
-### `PUT /api/admin/inventory/{branchId}/{productId}/minimum`
+### 3. Categoría en la existencia (opcional)
 
-```json
-{ "minimumStock": 6 }
-```
-
-Si el nuevo mínimo deja la existencia por debajo, se genera la alerta (trigger de V12).
-
-## Alertas
-
-### `GET /api/admin/inventory/alerts?branchId=1&resolved=false`
-
-```json
-[ { "id": 1, "productId": 8, "productName": "Alitas BBQ", "stock": 4, "minimumStock": 6,
-    "createdAt": "2026-12-17T16:45:00Z", "resolved": false } ]
-```
-
-Las mismas alertas alimentan el reporte de consumos del panel gerencial.
+Agregar `categoryName` a la respuesta de existencias para mostrar la columna Categoría (hoy sale "—").

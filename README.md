@@ -69,7 +69,7 @@ cada pantalla están en `docs/`.
 | Sucursales, habitaciones y tarifas | Administrador | `admin.js`, `branches.js` | Conectada | `contrato-api-admin-habitaciones.md` |
 | Usuarios | Administrador | `users.js` | Conectada | — |
 | Productos | Administrador | `products.js` (`PRODUCTS_CONNECTED`) | Simulada | `contrato-api-pedidos.md` |
-| Inventario | Administrador | `inventory.js` (`INVENTORY_CONNECTED`) | Simulada | `contrato-api-inventario.md` |
+| Inventario | Administrador | `inventory.js` | Conectada (ajustes simulados: `ADJUSTMENTS_CONNECTED`) | `contrato-api-inventario.md` |
 
 Los datos simulados de salida, caja, reservas, pedidos e inventario comparten estado
 (`src/api/mocks/operation.js`): un pedido entregado aparece en el cobro, un cobro en efectivo
