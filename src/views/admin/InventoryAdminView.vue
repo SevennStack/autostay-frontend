@@ -2,8 +2,10 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import AppPagination from '@/components/AppPagination.vue'
 import StockMovementDialog from '@/components/admin/StockMovementDialog.vue'
-import { INVENTORY_CONNECTED, getInventory, getMovements, getStockAlerts } from '@/api/inventory'
+import InventoryProductDialog from '@/components/admin/InventoryProductDialog.vue'
+import { ADJUSTMENTS_CONNECTED, INVENTORY_CONNECTED, getInventory, getMovements, getStockAlerts } from '@/api/inventory'
 import { getBranches } from '@/api/catalogs'
+import { PRODUCTS_CONNECTED } from '@/api/products'
 import { errorCode } from '@/api/http'
 
 const TABS = [
@@ -32,6 +34,8 @@ const alerts = ref([])
 const openAlerts = computed(() => alerts.value.filter((a) => !a.resolved).length)
 
 const dialog = ref({ open: false, mode: 'ENTRY', item: null })
+const addOpen = ref(false)
+const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 const filtered = computed(() => {
   const text = search.value.trim().toLowerCase()
@@ -108,6 +112,12 @@ function onSaved(item, mode) {
   loadAll()
 }
 
+function onAdded(item) {
+  addOpen.value = false
+  message.value = { type: 'ok', text: `${item.productName} agregado con existencia 0. Registra su primera entrada.` }
+  loadAll()
+}
+
 function formatDate(iso) {
   return new Date(iso).toLocaleString('es-GT', { dateStyle: 'short', timeStyle: 'short', hour12: false })
 }
@@ -120,9 +130,20 @@ function formatDate(iso) {
         <h1>Inventario</h1>
         <p class="page-sub">Existencias por sucursal, entradas y alertas de stock mínimo.</p>
       </div>
-      <select v-model="branchId" class="input branch" aria-label="Sucursal">
-        <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
-      </select>
+      <div class="head-actions">
+        <select v-model="branchId" class="input branch" aria-label="Sucursal">
+          <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+        </select>
+        <button
+          v-if="PRODUCTS_CONNECTED || useMocks"
+          type="button"
+          class="btn btn-primary"
+          :disabled="!branchId"
+          @click="addOpen = true"
+        >
+          Agregar producto
+        </button>
+      </div>
     </header>
 
     <p v-if="!INVENTORY_CONNECTED" class="notice notice-warn">
@@ -149,6 +170,10 @@ function formatDate(iso) {
       </div>
 
       <p v-if="loading" class="empty-state">Cargando existencias…</p>
+      <p v-else-if="!items.length" class="empty-state">
+        Esta sucursal todavía no tiene productos en inventario.
+        {{ PRODUCTS_CONNECTED || useMocks ? 'Usa "Agregar producto" para empezar.' : 'Se podrán agregar cuando el backend publique el catálogo de productos.' }}
+      </p>
       <p v-else-if="!filtered.length" class="empty-state">No hay productos con este filtro.</p>
 
       <div v-else class="table-wrap">
@@ -169,7 +194,7 @@ function formatDate(iso) {
                 {{ item.productName }}
                 <span v-if="!item.productActive" class="muted">(inactivo)</span>
               </td>
-              <td>{{ item.categoryName }}</td>
+              <td>{{ item.categoryName || '—' }}</td>
               <td class="num stock">{{ item.stock }}</td>
               <td class="num">{{ item.minimumStock }}</td>
               <td>
@@ -179,7 +204,14 @@ function formatDate(iso) {
               </td>
               <td class="actions">
                 <button type="button" class="text-btn" @click="openDialog('ENTRY', item)">Entrada</button>
-                <button type="button" class="text-btn" @click="openDialog('ADJUSTMENT', item)">Ajustar</button>
+                <button
+                  v-if="ADJUSTMENTS_CONNECTED || useMocks"
+                  type="button"
+                  class="text-btn"
+                  @click="openDialog('ADJUSTMENT', item)"
+                >
+                  Ajustar
+                </button>
                 <button type="button" class="text-btn" @click="openDialog('MINIMUM', item)">Mínimo</button>
               </td>
             </tr>
@@ -246,6 +278,14 @@ function formatDate(iso) {
       <p class="muted small">Una alerta se resuelve al registrar una entrada que deje la existencia en el mínimo o más.</p>
     </template>
 
+    <InventoryProductDialog
+      :open="addOpen"
+      :branch-id="branchId"
+      :existing="items.map((i) => i.productId)"
+      @close="addOpen = false"
+      @saved="onAdded"
+    />
+
     <StockMovementDialog
       :open="dialog.open"
       :mode="dialog.mode"
@@ -258,6 +298,16 @@ function formatDate(iso) {
 </template>
 
 <style scoped>
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.head-actions .btn {
+  height: 44px;
+}
+
 .branch {
   width: auto;
   min-width: 200px;

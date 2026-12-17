@@ -85,3 +85,11 @@ export function getStockAlerts({ resolved } = {}) {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return delay(list)
 }
+
+export function initializeProduct(branchId, productId, minimumStock) {
+  if (db.inventory.some((i) => i.productId === Number(productId))) return apiError(409, 'inventory_already_exists')
+  if (!db.products.some((p) => p.id === Number(productId) && p.active)) return apiError(404, 'active_product_not_found')
+  const item = { productId: Number(productId), stock: 0, minimumStock }
+  db.inventory.push(item)
+  return delay(row(item))
+}
