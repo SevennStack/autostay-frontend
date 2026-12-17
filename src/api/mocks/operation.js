@@ -87,6 +87,45 @@ export const db = {
   charges: [],
   nextChargeId: 1,
   nextReceipt: 1043,
+
+  categories: [
+    { id: 1, name: 'Bebidas' },
+    { id: 2, name: 'Snacks' },
+    { id: 3, name: 'Cocina' },
+    { id: 4, name: 'Cuidado personal' },
+  ],
+
+  // requiresKitchen: lo prepara cocina; los demás se entregan directo del almacén
+  products: [
+    { id: 1, categoryId: 1, name: 'Cerveza nacional', price: 20, requiresKitchen: false, active: true },
+    { id: 2, categoryId: 1, name: 'Agua pura 600 ml', price: 10, requiresKitchen: false, active: true },
+    { id: 3, categoryId: 1, name: 'Gaseosa lata', price: 12, requiresKitchen: false, active: true },
+    { id: 4, categoryId: 1, name: 'Vino tinto copa', price: 35, requiresKitchen: false, active: true },
+    { id: 5, categoryId: 2, name: 'Papas fritas bolsa', price: 15, requiresKitchen: false, active: true },
+    { id: 6, categoryId: 3, name: 'Nachos con queso', price: 45, requiresKitchen: true, active: true },
+    { id: 7, categoryId: 3, name: 'Club sándwich', price: 55, requiresKitchen: true, active: true },
+    { id: 8, categoryId: 3, name: 'Alitas BBQ', price: 65, requiresKitchen: true, active: true },
+    { id: 9, categoryId: 4, name: 'Kit de aseo', price: 25, requiresKitchen: false, active: true },
+    { id: 10, categoryId: 2, name: 'Chocolate', price: 12, requiresKitchen: false, active: false },
+  ],
+
+  // existencias de la sucursal 1 (inventory)
+  inventory: [
+    { productId: 1, stock: 48, minimumStock: 24 },
+    { productId: 2, stock: 60, minimumStock: 30 },
+    { productId: 3, stock: 26, minimumStock: 24 },
+    { productId: 4, stock: 9, minimumStock: 6 },
+    { productId: 5, stock: 31, minimumStock: 12 },
+    { productId: 6, stock: 14, minimumStock: 8 },
+    { productId: 7, stock: 7, minimumStock: 6 },
+    { productId: 8, stock: 4, minimumStock: 6 },
+    { productId: 9, stock: 18, minimumStock: 10 },
+    { productId: 10, stock: 0, minimumStock: 0 },
+  ],
+
+  stockAlerts: [{ id: 1, productId: 8, stock: 4, minimumStock: 6, createdAt: minutesAgo(90), resolved: false }],
+  movements: [],
+  nextOrderId: 73,
 }
 
 export const orderTotal = (order) => order.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)

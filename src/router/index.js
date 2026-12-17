@@ -11,9 +11,11 @@ const VIEWS = {
   habitaciones: () => import('@/views/RoomsBoardView.vue'),
   'entradas-salidas': () => import('@/views/StaysView.vue'),
   reservas: () => import('@/views/ReservationsView.vue'),
+  pedidos: () => import('@/views/OrdersView.vue'),
   caja: () => import('@/views/CashView.vue'),
   'admin-sucursales': () => import('@/views/admin/RoomsAdminView.vue'),
   'admin-usuarios': () => import('@/views/admin/UsersAdminView.vue'),
+  'admin-productos': () => import('@/views/admin/ProductsAdminView.vue'),
 }
 
 const screenRoutes = SCREENS.map(({ path, name, title, roles }) => ({
