@@ -10,6 +10,8 @@ import { formatQ } from '@/utils/money'
 const ERRORS = {
   cash_register_not_closed: 'Esa caja ya está abierta. La lista se actualizó.',
   reopen_reason_required: 'Explica por qué se reabre la caja.',
+  invalid_reopening_reason: 'Explica por qué se reabre la caja (máximo 500 caracteres).',
+  cash_register_not_found: 'Esa caja ya no existe o es de otra sucursal.',
   forbidden: 'Solo gerencia puede reabrir cajas cerradas.',
   network_error: 'No hay conexión con el servidor.',
 }

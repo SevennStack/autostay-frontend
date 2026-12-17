@@ -7,7 +7,9 @@ import { formatQ } from '@/utils/money'
 import { formatClock } from '@/utils/time'
 
 const ERRORS = {
-  cash_register_already_open: 'Ya tienes una caja abierta. La pantalla se actualizó.',
+  cash_register_already_open: 'Ya tienes una caja abierta en ese turno. La pantalla se actualizó.',
+  staff_shift_not_found: 'Ese turno no está configurado en el sistema. Avisa al administrador.',
+  forbidden: 'Solo recepción puede abrir su propia caja.',
   invalid_request: 'Revisa el fondo inicial.',
   network_error: 'No hay conexión con el servidor.',
 }
@@ -119,7 +121,7 @@ function onClosed(result) {
           <button type="button" class="btn btn-primary" @click="closeOpen = true">Cerrar caja</button>
         </header>
 
-        <div class="table-wrap">
+        <div v-if="summary.methods" class="table-wrap">
           <table class="table">
             <thead>
               <tr>
@@ -138,7 +140,7 @@ function onClosed(result) {
           </table>
         </div>
 
-        <dl class="totals">
+        <dl v-if="summary.methods" class="totals">
           <div>
             <dt>Total cobrado</dt>
             <dd>{{ formatQ(summary.totalCharged) }}</dd>
@@ -148,7 +150,10 @@ function onClosed(result) {
             <dd>{{ formatQ(summary.expectedCash) }}</dd>
           </div>
         </dl>
-        <button type="button" class="text-btn refresh" @click="load">Actualizar totales</button>
+        <p v-else class="muted">
+          Los cobros y anticipos de tu turno se registran en esta caja. El efectivo esperado se calcula al cerrarla.
+        </p>
+        <button v-if="summary.methods" type="button" class="text-btn refresh" @click="load">Actualizar totales</button>
       </section>
 
       <!-- Sin caja abierta -->

@@ -6,7 +6,9 @@ import { errorCode } from '@/api/http'
 import { formatQ } from '@/utils/money'
 
 const ERRORS = {
+  closing_comment_required_for_difference: 'Hay diferencia entre lo esperado y lo contado: explica qué pasó en el comentario.',
   closing_comment_required: 'Hay diferencia entre lo esperado y lo contado: explica qué pasó en el comentario.',
+  closing_comment_too_long: 'El comentario admite como máximo 500 caracteres.',
   cash_register_not_open: 'Esa caja ya no está abierta. La lista se actualizó.',
   forbidden: 'No tienes permiso para cerrar esta caja.',
   network_error: 'No hay conexión con el servidor.',
@@ -35,9 +37,13 @@ watch(
   },
 )
 
-// Vista previa para la recepcionista; la diferencia oficial la devuelve el servidor
+// Vista previa para la recepcionista cuando el servidor ya dio el esperado;
+// la diferencia oficial siempre la devuelve el cierre
+const hasExpected = computed(() => props.summary?.expectedCash !== null && props.summary?.expectedCash !== undefined)
 const difference = computed(() =>
-  declared.value === '' || !props.summary ? null : Math.round((Number(declared.value) - props.summary.expectedCash) * 100) / 100,
+  declared.value === '' || !hasExpected.value
+    ? null
+    : Math.round((Number(declared.value) - Number(props.summary.expectedCash)) * 100) / 100,
 )
 
 async function submit() {
@@ -65,11 +71,17 @@ async function submit() {
 <template>
   <AppDialog :open="open" title="Cerrar caja" @close="emit('close')">
     <form v-if="summary" class="close-form" novalidate @submit.prevent="submit">
-      <p class="expected">
-        <span>Efectivo esperado</span>
-        <strong>{{ formatQ(summary.expectedCash) }}</strong>
+      <template v-if="hasExpected">
+        <p class="expected">
+          <span>Efectivo esperado</span>
+          <strong>{{ formatQ(summary.expectedCash) }}</strong>
+        </p>
+        <p class="muted small">Fondo inicial más los cobros en efectivo del turno.</p>
+      </template>
+      <p v-else class="muted small">
+        Cuenta el efectivo de la caja. Al cerrar, el servidor calcula el esperado (fondo inicial más cobros en efectivo)
+        y la diferencia; si no cuadra, te pedirá el comentario.
       </p>
-      <p class="muted small">Fondo inicial más los cobros en efectivo del turno.</p>
 
       <div class="field">
         <label for="cash-declared">Efectivo contado</label>
@@ -93,7 +105,7 @@ async function submit() {
 
       <div class="field">
         <label for="cash-comment">
-          Comentario <span v-if="difference" class="required">obligatorio si hay diferencia</span>
+          Comentario <span v-if="difference || !hasExpected" class="required">obligatorio si hay diferencia</span>
         </label>
         <textarea id="cash-comment" v-model="comment" class="input textarea" maxlength="500" rows="3"></textarea>
       </div>
