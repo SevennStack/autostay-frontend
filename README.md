@@ -46,17 +46,49 @@ Compilar para producción:
 npm run build
 ```
 
+## Pantallas y conexión con el backend
+
+Cada servicio de `src/api/` tiene un interruptor `*_CONNECTED`. Mientras el endpoint no exista
+queda en `false`: la pantalla funciona con datos simulados (`src/api/mocks/`) y muestra un
+aviso. Cuando el backend lo publique, basta con cambiarlo a `true`. Los contratos que espera
+cada pantalla están en `docs/`.
+
+| Pantalla | Roles | Servicio | Estado | Contrato |
+|---|---|---|---|---|
+| Login y sesión | Todos | `auth.js` | Conectada | — |
+| Cambiar contraseña | Todos | `auth.js` (`PASSWORD_CONNECTED`) | Simulada | `contrato-api-contrasena.md` |
+| Habitaciones (tablero) | Recepcionista, Gerente | `rooms.js` | Conectada | `contrato-api-habitaciones.md` |
+| Entrada | Recepcionista | `stays.js` | Conectada (turnos simulados: `SHIFTS_CONNECTED`) | `contrato-api-entradas.md` |
+| Salida, cobro y comprobante | Recepcionista | `checkout.js` (`CHECKOUT_CONNECTED`) | Simulada | `contrato-api-salida-cobro.md` |
+| Caja | Recepcionista, Gerente | `cash.js` (`CASH_CONNECTED`) | Simulada | `contrato-api-caja.md` |
+| Reservas | Recepcionista | `reservations.js` (`RESERVATIONS_CONNECTED`) | Simulada | `contrato-api-reservas.md` |
+| Pedidos y cocina | Recepcionista, Cocina | `orders.js` (`ORDERS_CONNECTED`) | Simulada | `contrato-api-pedidos.md` |
+| Mis tareas y fallas | Camarera | `housekeeping.js` (`HOUSEKEEPING_CONNECTED`) | Simulada | `contrato-api-limpieza.md` |
+| Reportes | Gerente | `reports.js` (`REPORTS_CONNECTED`) | Simulada | `contrato-api-reportes.md` |
+| Bitácora | Gerente | `audit.js` (`AUDIT_CONNECTED`) | Simulada | `contrato-api-bitacora.md` |
+| Sucursales, habitaciones y tarifas | Administrador | `admin.js`, `branches.js` | Conectada | `contrato-api-admin-habitaciones.md` |
+| Usuarios | Administrador | `users.js` | Conectada | — |
+| Productos | Administrador | `products.js` (`PRODUCTS_CONNECTED`) | Simulada | `contrato-api-pedidos.md` |
+| Inventario | Administrador | `inventory.js` (`INVENTORY_CONNECTED`) | Simulada | `contrato-api-inventario.md` |
+
+Los datos simulados de salida, caja, reservas, pedidos e inventario comparten estado
+(`src/api/mocks/operation.js`): un pedido entregado aparece en el cobro, un cobro en efectivo
+sube el esperado de la caja y una entrega en cocina descuenta inventario. Se reinician al
+recargar la página.
+
 ## Estructura
 
 ```text
 src/
 ├── api/            cliente HTTP (axios) y llamadas por recurso
+├── components/     piezas de cada módulo (cobro, caja, pedidos, reportes…)
 ├── composables/    lógica reutilizable (actividad de la sesión)
 ├── config/         roles y pantallas por rol
 ├── layouts/        barra superior con el menú del rol
 ├── router/         rutas y guardas de navegación
 ├── stores/         estado global con Pinia
-├── styles/         variables de color y estilos base
+├── styles/         variables de color, estilos comunes e impresión
+├── utils/          formato de dinero y tiempo, placa/código del cliente, CSV
 └── views/          pantallas
 ```
 
