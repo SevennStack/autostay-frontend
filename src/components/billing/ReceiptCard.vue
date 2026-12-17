@@ -47,9 +47,10 @@ function formatDateTime(iso) {
     <table class="paid">
       <caption>Pagos</caption>
       <tbody>
-        <tr v-for="(payment, index) in receipt.payments" :key="index">
+        <tr v-for="(payment, index) in receipt.payments" :key="index" :class="{ voided: payment.voided }">
           <td>
             {{ payment.method }}
+            <small v-if="payment.voided" class="voided-label">Anulado, no cuenta para el total</small>
             <small v-if="payment.reference">Autorización {{ payment.reference }}</small>
             <small v-if="payment.change > 0">
               Recibido {{ formatQ(payment.receivedAmount) }}, cambio {{ formatQ(payment.change) }}
@@ -141,6 +142,19 @@ function formatDateTime(iso) {
   display: block;
   color: var(--ink-2);
   font-size: 13px;
+}
+
+.voided td {
+  color: var(--ink-2);
+}
+
+.voided .num {
+  text-decoration: line-through;
+}
+
+.voided-label {
+  color: var(--danger) !important;
+  font-weight: 700;
 }
 
 .num {

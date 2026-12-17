@@ -14,6 +14,7 @@ export const SCREENS = [
   { path: 'reservas', name: 'reservas', title: 'Reservas', roles: [R] },
   { path: 'pedidos', name: 'pedidos', title: 'Pedidos', roles: [R, K] },
   { path: 'caja', name: 'caja', title: 'Caja', roles: [R, G] },
+  { path: 'cobros', name: 'cobros', title: 'Cobros', roles: [R, G] },
   { path: 'supervision-limpieza', name: 'supervision-limpieza', title: 'Limpieza', roles: [G] },
   { path: 'reportes', name: 'reportes', title: 'Reportes', roles: [G] },
   { path: 'bitacora', name: 'bitacora', title: 'Bitácora', roles: [G] },

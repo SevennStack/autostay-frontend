@@ -60,6 +60,7 @@ cada pantalla están en `docs/`.
 | Habitaciones (tablero) | Recepcionista, Gerente | `rooms.js` | Conectada | `contrato-api-habitaciones.md` |
 | Entrada | Recepcionista | `stays.js` | Conectada (turnos simulados: `SHIFTS_CONNECTED`) | `contrato-api-entradas.md` |
 | Salida, cobro y comprobante | Recepcionista | `checkout.js` (`CHECKOUT_CONNECTED`) | Simulada | `contrato-api-salida-cobro.md` |
+| Cobros (historial, reimpresión y anulación) | Recepcionista, Gerente | `charges.js` (`CHARGES_CONNECTED`) | Simulada (la anulación ya existe en el backend) | `contrato-api-cobros.md` |
 | Caja | Recepcionista, Gerente | `cash.js` | Conectada (turnos y resumen simulados: `STAFF_SHIFTS_CONNECTED`, `CASH_SUMMARY_CONNECTED`) | `contrato-api-caja.md` |
 | Reservas | Recepcionista | `reservations.js` (`RESERVATIONS_CONNECTED`) | Simulada | `contrato-api-reservas.md` |
 | Pedidos y cocina | Recepcionista, Cocina | `orders.js` (`ORDERS_CONNECTED`) | Simulada | `contrato-api-pedidos.md` |
