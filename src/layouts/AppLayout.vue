@@ -181,14 +181,36 @@ async function logout() {
   padding: 32px 28px;
 }
 
-@media (max-width: 720px) {
+/* En tablet y teléfono el menú baja a una segunda fila para que se vean todas las opciones */
+@media (max-width: 1024px) {
   .topbar {
-    gap: 12px;
-    padding: 0 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    height: auto;
+    padding: 10px 12px 8px;
   }
 
-  .brand-name,
-  .user-info {
+  .brand {
+    flex: 1;
+  }
+
+  .tabs {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .tab {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+
+  .user {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 720px) {
+  .user-role {
     display: none;
   }
 
