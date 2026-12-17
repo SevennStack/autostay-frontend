@@ -45,18 +45,17 @@ export async function endMaintenance(id) {
   return data
 }
 
-// Las tarifas todavía no tienen endpoint en el backend: siempre usan datos simulados.
-// Contrato propuesto en docs/contrato-api-admin-habitaciones.md
-export const RATES_CONNECTED = false
-
+// Tarifas vigentes: tipos, turnos, precios, hora extra y recargo por día
 export async function getRates() {
-  if (!RATES_CONNECTED || useMocks) return mock.getRates()
+  if (useMocks) return mock.getRates()
   const { data } = await http.get('/api/admin/rates')
   return data
 }
 
+// Hay que mandar todos los pares tipo-turno, la hora extra de cada tipo y los 7 días.
+// Los precios nuevos rigen desde hoy y no cambian cobros anteriores.
 export async function saveRates(rates) {
-  if (!RATES_CONNECTED || useMocks) return mock.saveRates(rates)
+  if (useMocks) return mock.saveRates(rates)
   const { data } = await http.put('/api/admin/rates', rates)
   return data
 }

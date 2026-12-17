@@ -3,10 +3,11 @@ import { apiError, delay, toPage } from './paging'
 // Datos ficticios en memoria con la misma forma que la API de administración.
 // Se pierden al recargar la página.
 
+let nextBranchId = 4
 const branches = [
-  { id: 1, name: 'Sucursal Central' },
-  { id: 2, name: 'Sucursal Norte' },
-  { id: 3, name: 'Sucursal Sur' },
+  { id: 1, name: 'Sucursal Central', address: 'Zona 1, Quetzaltenango', phone: '77000000' },
+  { id: 2, name: 'Sucursal Norte', address: 'Zona 6, Quetzaltenango', phone: '77000001' },
+  { id: 3, name: 'Sucursal Sur', address: 'Salida a San Marcos, Quetzaltenango', phone: '77000002' },
 ]
 
 const roomTypes = [
@@ -67,8 +68,39 @@ function duplicated(branchId, field, value, exceptId) {
   return rooms.some((r) => r.branchId === branchId && r[field] === value && r.id !== exceptId)
 }
 
-export const getBranches = () => delay(toPage(branches, { size: 100 }))
-export const getRoomTypes = () => delay(roomTypes)
+// Catálogo para selectores: id y nombre
+export const getBranches = () => delay(toPage(branches.map(({ id, name }) => ({ id, name })), { size: 100 }))
+
+export function getAdminBranches({ q, page = 0, size = 20 } = {}) {
+  const text = (q ?? '').toLowerCase()
+  const filtered = branches
+    .filter((b) => !text || b.name.toLowerCase().includes(text))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return delay(toPage(filtered, { page, size }))
+}
+
+export function createBranch({ name, address, phone }) {
+  if (branches.some((b) => b.name === name)) return apiError(409, 'branch_name_taken')
+  const branch = { id: nextBranchId++, name, address, phone }
+  branches.push(branch)
+  return delay(branch)
+}
+
+export function updateBranch(id, { name, address, phone }) {
+  const branch = branches.find((b) => b.id === id)
+  if (!branch) return apiError(404, 'branch_not_found')
+  if (branches.some((b) => b.name === name && b.id !== id)) return apiError(409, 'branch_name_taken')
+  Object.assign(branch, { name, address, phone })
+  return delay(branch)
+}
+
+export function deleteBranch(id) {
+  const index = branches.findIndex((b) => b.id === id)
+  if (index < 0) return apiError(404, 'branch_not_found')
+  if (rooms.some((r) => r.branchId === id)) return apiError(409, 'branch_in_use')
+  branches.splice(index, 1)
+  return delay(null)
+}
 
 export function getAdminRooms({ branchId, roomTypeId, status, active, q, page = 0, size = 20 } = {}) {
   const text = (q ?? '').toLowerCase()
