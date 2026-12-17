@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CheckInForm from '@/components/stays/CheckInForm.vue'
+import CheckOutPanel from '@/components/stays/CheckOutPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,9 +20,9 @@ const tab = computed({
 
 <template>
   <section class="stays">
-    <h1>Entradas y salidas</h1>
+    <h1 class="no-print">Entradas y salidas</h1>
 
-    <nav class="tabs" aria-label="Secciones">
+    <nav class="tabs no-print" aria-label="Secciones">
       <button
         v-for="t in TABS"
         :key="t.id"
@@ -35,7 +36,7 @@ const tab = computed({
     </nav>
 
     <CheckInForm v-if="tab === 'entrada'" />
-    <div v-else class="panel pending">La salida con el cobro se conectará cuando exista su endpoint.</div>
+    <CheckOutPanel v-else />
   </section>
 </template>
 
@@ -82,9 +83,5 @@ const tab = computed({
   outline: none;
   box-shadow: 0 0 0 4px var(--crimson-ring);
   border-radius: 8px 8px 0 0;
-}
-
-.pending {
-  color: var(--ink-2);
 }
 </style>
