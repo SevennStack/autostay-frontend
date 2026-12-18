@@ -59,7 +59,7 @@ cada pantalla están en `docs/`.
 | Cambiar contraseña | Todos | `auth.js` (`PASSWORD_CONNECTED`) | Simulada | `contrato-api-contrasena.md` |
 | Habitaciones (tablero) | Recepcionista, Gerente | `rooms.js` | Conectada | `contrato-api-habitaciones.md` |
 | Entrada | Recepcionista | `stays.js` | Conectada (turnos simulados: `SHIFTS_CONNECTED`) | `contrato-api-entradas.md` |
-| Salida, cobro y comprobante | Recepcionista | `checkout.js` (`CHECKOUT_CONNECTED`) | Simulada | `contrato-api-salida-cobro.md` |
+| Salida, cobro y comprobante | Recepcionista | `checkout.js` | Conectada (desglose previo estimado: `CHECKOUT_PREVIEW_CONNECTED`) | `contrato-api-salida-cobro.md` |
 | Cobros (historial, reimpresión y anulación) | Recepcionista, Gerente | `charges.js` (`CHARGES_CONNECTED`) | Simulada (la anulación ya existe en el backend) | `contrato-api-cobros.md` |
 | Caja | Recepcionista, Gerente | `cash.js` | Conectada | `contrato-api-caja.md` |
 | Reservas | Recepcionista | `reservations.js` | Conectada (anticipo previo estimado: `RESERVATION_QUOTE_CONNECTED`) | `contrato-api-reservas.md` |

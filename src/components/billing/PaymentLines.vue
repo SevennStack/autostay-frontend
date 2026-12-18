@@ -7,6 +7,9 @@ import { formatQ } from '@/utils/money'
 const props = defineProps({
   total: { type: Number, required: true },
   methods: { type: Array, required: true },
+  // con el backend real se paga el total con un solo método y el monto lo fija el servidor
+  allowSplit: { type: Boolean, default: true },
+  editableAmount: { type: Boolean, default: true },
 })
 
 const payments = defineModel({ type: Array, required: true })
@@ -54,6 +57,7 @@ function removeLine(index) {
           min="0.01"
           step="0.01"
           inputmode="decimal"
+          :readonly="!editableAmount"
         />
       </div>
 
@@ -72,7 +76,7 @@ function removeLine(index) {
         <span v-if="change(payment) > 0" class="hint">Cambio: {{ formatQ(change(payment)) }}</span>
       </div>
 
-      <div v-else class="field">
+      <div v-else-if="allowSplit" class="field">
         <label :for="`pay-ref-${index}`">Autorización</label>
         <input
           :id="`pay-ref-${index}`"
@@ -96,7 +100,9 @@ function removeLine(index) {
     </div>
 
     <div class="foot">
-      <button v-if="payments.length < 2" type="button" class="text-btn" @click="addLine">Dividir el pago</button>
+      <button v-if="allowSplit && payments.length < 2" type="button" class="text-btn" @click="addLine">
+        Dividir el pago
+      </button>
       <span v-if="missing > 0" class="warn">Falta cubrir {{ formatQ(missing) }}</span>
       <span v-else-if="missing < 0" class="warn">Los pagos pasan el total por {{ formatQ(-missing) }}</span>
     </div>
