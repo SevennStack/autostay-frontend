@@ -3,13 +3,19 @@ import { computed, onMounted, ref } from 'vue'
 import KitchenBoard from '@/components/orders/KitchenBoard.vue'
 import NewOrderPanel from '@/components/orders/NewOrderPanel.vue'
 import OrderCard from '@/components/orders/OrderCard.vue'
-import { ORDERS_CONNECTED, cancelOrder, getOrders } from '@/api/orders'
+import { ORDERS_CONNECTED, cancelOrder, getOrders, getStayOrders } from '@/api/orders'
+import { getActiveStaysFromBoard } from '@/api/rooms'
 import { errorCode } from '@/api/http'
 import { ROLES } from '@/config/roles'
 import { useAuthStore } from '@/stores/auth'
 
+const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
+
 const ERRORS = {
   order_already_delivered: 'Ese pedido ya se entregó: no se puede anular.',
+  delivered_order_cannot_be_cancelled: 'Ese pedido ya se entregó: no se puede anular.',
+  order_already_charged: 'Ese pedido ya se cobró en la salida.',
+  invalid_order_transition: 'Ese pedido ya cambió de estado. La lista se actualizó.',
   network_error: 'No hay conexión con el servidor.',
 }
 
@@ -20,9 +26,19 @@ const isKitchen = computed(() => auth.role === ROLES.KITCHEN)
 const orders = ref([])
 const message = ref({ type: '', text: '' })
 
+// No hay un listado de pedidos de recepción: se juntan los de cada estancia activa
 async function loadOrders() {
   try {
-    orders.value = (await getOrders({ size: 30 })).content
+    if (useMocks) {
+      orders.value = (await getOrders({ size: 30 })).content
+      return
+    }
+    const stays = await getActiveStaysFromBoard()
+    const perStay = await Promise.all(stays.map((s) => getStayOrders(s.id, s.roomNumber)))
+    orders.value = perStay
+      .flat()
+      .sort((a, b) => b.orderedAt.localeCompare(a.orderedAt))
+      .slice(0, 30)
   } catch (e) {
     message.value = { type: 'error', text: `No se pudieron cargar los pedidos (${errorCode(e)}).` }
   }
@@ -75,7 +91,7 @@ async function cancel(order) {
       <NewOrderPanel @created="onCreated" />
 
       <section class="recent">
-        <h2>Últimos pedidos</h2>
+        <h2>Pedidos de las estancias activas</h2>
         <p v-if="message.text" class="notice" :class="message.type === 'ok' ? 'notice-ok' : 'notice-error'" role="status">
           {{ message.text }}
         </p>

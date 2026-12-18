@@ -6,6 +6,9 @@ import { errorCode } from '@/api/http'
 
 const ERRORS = {
   invalid_order_status: 'Ese pedido ya cambió de estado. La lista se actualizó.',
+  invalid_order_transition: 'Ese pedido ya cambió de estado. La lista se actualizó.',
+  order_state_changed: 'Ese pedido ya cambió de estado. La lista se actualizó.',
+  order_not_found: 'Ese pedido ya no existe.',
   network_error: 'No hay conexión con el servidor.',
 }
 
@@ -72,11 +75,8 @@ async function advance(order, status) {
         <h2>Pendientes <span class="count">{{ pending.length }}</span></h2>
         <p v-if="!pending.length" class="empty-state">Sin pedidos nuevos.</p>
         <OrderCard v-for="order in pending" :key="order.id" :order="order" :now="now">
-          <button type="button" class="btn btn-secondary" :disabled="working === order.id" @click="advance(order, 'PREPARING')">
+          <button type="button" class="btn btn-primary" :disabled="working === order.id" @click="advance(order, 'PREPARING')">
             Empezar a preparar
-          </button>
-          <button type="button" class="btn btn-primary" :disabled="working === order.id" @click="advance(order, 'DELIVERED')">
-            Entregar
           </button>
         </OrderCard>
       </section>

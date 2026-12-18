@@ -56,3 +56,27 @@ export async function getBoardSnapshot(branchId) {
 export async function getAllBoardRooms(branchId) {
   return (await getBoardSnapshot(branchId)).rooms
 }
+
+const SHIFT_NAMES = { '3H': '3 horas', '6H': '6 horas', '12H': '12 horas', NIGHT: 'Noche' }
+
+/**
+ * Estancias activas de la sucursal, leídas del tablero (no hay un listado propio de estancias).
+ * [{ id, roomId, roomNumber, roomType, plate, stayShiftCode, stayShiftName, checkInAt, scheduledEndAt }]
+ */
+export async function getActiveStaysFromBoard(branchId) {
+  const rooms = await getAllBoardRooms(branchId)
+  return rooms
+    .filter((r) => r.status === 'OCCUPIED' && r.stay)
+    .map((r) => ({
+      id: r.stay.id,
+      roomId: r.id,
+      roomNumber: r.number,
+      roomType: r.roomType,
+      plate: r.stay.plate ?? null,
+      anonymousCode: r.stay.plate ? null : 'Sin placa',
+      stayShiftCode: r.stay.shiftCode,
+      stayShiftName: SHIFT_NAMES[r.stay.shiftCode] ?? r.stay.shiftCode,
+      checkInAt: r.stay.checkInAt,
+      scheduledEndAt: r.stay.expectedCheckOutAt,
+    }))
+}

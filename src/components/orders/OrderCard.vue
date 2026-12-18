@@ -27,7 +27,7 @@ const STATUS = {
 <template>
   <article class="order" :class="order.status.toLowerCase()">
     <header>
-      <span class="room">Hab. {{ order.roomNumber }}</span>
+      <span class="room">{{ order.roomNumber ? `Hab. ${order.roomNumber}` : `Estancia ${order.stayId}` }}</span>
       <span class="tag" :class="STATUS[order.status].tag">{{ STATUS[order.status].label }}</span>
     </header>
     <ul>
