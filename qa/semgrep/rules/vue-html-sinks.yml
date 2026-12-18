@@ -1,0 +1,17 @@
+rules:
+  - id: autostay.vue-html-sink
+    # Las reglas del registry no analizan plantillas .vue (solo <script> como js, y ni eso en
+    # este escaneo), asi que se detectan a nivel de texto los sinks que insertan HTML sin escapar.
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Directiva/propiedad que inserta HTML sin escapar (v-html, innerHTML...). Con datos del
+      servidor (nombres, notas de mantenimiento) habilita XSS almacenado.
+    metadata:
+      category: security
+      cwe: "CWE-79: Cross-site Scripting"
+      owasp: "A03:2021 - Injection"
+    paths:
+      include:
+        - "*.vue"
+    pattern-regex: '(v-html\s*=|\binnerHTML\b|\bouterHTML\b|insertAdjacentHTML)'

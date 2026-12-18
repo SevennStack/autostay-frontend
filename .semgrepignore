@@ -1,0 +1,17 @@
+# Semgrep respeta .gitignore (node_modules/, dist/, .env ya quedan fuera).
+# OJO: al existir este archivo Semgrep NO aplica su lista por defecto (que excluye test/ y tests/).
+
+# Mocks con datos ficticios (VITE_USE_MOCKS=true); se revisan a mano
+src/api/mocks/
+
+# Evidencia generada por el propio escaner
+docs/qa/evidence/
+
+# package-lock.json es enorme y solo contiene hashes de integridad
+package-lock.json
+
+# Reglas propias y sus casos de prueba (contienen codigo vulnerable a proposito)
+qa/semgrep/rules/
+
+# Salida temporal del workflow de CI
+semgrep-out/

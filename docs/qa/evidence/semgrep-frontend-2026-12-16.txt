@@ -1,0 +1,14 @@
+                  
+                  
+┌────────────────┐
+│ 1 Code Finding │
+└────────────────┘
+                      
+    src/stores/auth.js
+    ❯❱ qa.semgrep.rules.autostay.web-storage-write
+          ❰❰ Blocking ❱❱
+          Escritura en Web Storage. Cualquier script de la pagina (p. ej. por XSS) puede leer este contenido.
+          Si es el token de sesion, el backend (docs/identity-security.md) indica mantenerlo en memoria.     
+          Hallazgo H-07 de EA-05; si es deliberado, justificar con nosemgrep.                                
+                                                                                                             
+           19┆ if (value) sessionStorage.setItem(TOKEN_KEY, value)

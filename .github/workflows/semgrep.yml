@@ -1,0 +1,50 @@
+name: Semgrep
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: semgrep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # qa/semgrep/scan.sh fija la imagen de Semgrep y la lista de rulesets (misma config que en local).
+      # Modo informe: no falla el job. Pasar a SEMGREP_FAIL=1 cuando los hallazgos
+      # esten corregidos o justificados con nosemgrep (ver informe EA-05 en autostay-backend/docs/qa).
+      - name: Semgrep scan
+        env:
+          SEMGREP_FAIL: "0"
+          SARIF: "1"
+          EVIDENCE_DIR: semgrep-out
+        run: ./qa/semgrep/scan.sh
+
+      - name: Resumen de hallazgos
+        if: always()
+        run: |
+          json=$(find semgrep-out -name 'semgrep-*.json' | head -n1)
+          {
+            echo "### Semgrep"
+            python3 -I -c "import json,sys,collections; d=json.load(open(sys.argv[1])); c=collections.Counter(r['extra']['severity'] for r in d['results']); print('Hallazgos:', len(d['results']), dict(c))" "$json"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: semgrep-evidence
+          path: semgrep-out/
+          if-no-files-found: error
