@@ -71,7 +71,7 @@ cada pantalla están en `docs/`.
 | Sucursales, habitaciones y tarifas | Administrador | `admin.js`, `branches.js` | Conectada | `contrato-api-admin-habitaciones.md` |
 | Usuarios | Administrador | `users.js` | Conectada | — |
 | Productos | Administrador | `products.js` | Conectada | `contrato-api-pedidos.md` |
-| Reglas de operación | Administrador | `settings.js` (`SETTINGS_CONNECTED`) | Simulada | `contrato-api-reglas.md` |
+| Configuración | Administrador | `settings.js` (`SETTINGS_CONNECTED`) | Conectada | `contrato-api-reglas.md` |
 | Inventario | Administrador | `inventory.js` | Conectada | `contrato-api-inventario.md` |
 
 Los datos simulados de salida, caja, reservas, pedidos e inventario comparten estado

@@ -1,56 +1,38 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { SETTINGS_CONNECTED, getSettings, updateSettings } from '@/api/settings'
+import RuleFormDialog from '@/components/admin/RuleFormDialog.vue'
+import { SETTINGS_CONNECTED, getSettings, setSettingActive, updateSettings } from '@/api/settings'
 import { errorCode } from '@/api/http'
 
-// Reglas que el enunciado exige leer de la base y no del código, agrupadas por regla de negocio
-const GROUPS = [
-  {
-    title: 'Tiempo extra',
-    rule: 'RN-02',
-    fields: [
-      { key: 'pricing_grace_period_minutes', label: 'Tolerancia al vencer el turno', unit: 'min', min: 0, max: 60,
-        help: 'Minutos después del fin del turno en los que todavía no se cobra tiempo extra.' },
-      { key: 'pricing_overtime_interval_minutes', label: 'Fracción de cobro', unit: 'min', min: 1, max: 60,
-        help: 'Pasada la tolerancia, el excedente se cobra en fracciones de este tamaño, redondeando hacia arriba.' },
-    ],
-  },
-  {
-    title: 'Reservas',
-    rule: 'RN-04',
-    fields: [
-      { key: 'reservation_deposit_percentage', label: 'Anticipo', unit: '%', min: 0, max: 100,
-        help: 'Porcentaje del monto estimado que se cobra al reservar.' },
-      { key: 'reservation_no_show_grace_period_minutes', label: 'Espera antes de liberar', unit: 'min', min: 1, max: 240,
-        help: 'Si el cliente no llega en estos minutos después de la hora pactada, la reserva se cancela y el anticipo se retiene.' },
-    ],
-  },
-  {
-    title: 'Clientes frecuentes',
-    rule: 'RN-07',
-    fields: [
-      { key: 'monthly_visit_discount_min_visits', label: 'Visita desde la que aplica', unit: 'visita', min: 1, max: 100,
-        help: 'Número de visita en el mismo mes a partir del cual el cliente recibe el descuento.' },
-      { key: 'monthly_visit_discount_percentage', label: 'Descuento', unit: '%', min: 0, max: 100,
-        help: 'Se aplica sobre el turno y el tiempo extra; los consumos no tienen descuento.' },
-    ],
-  },
-  {
-    title: 'Tablero',
-    rule: 'Módulo 3',
-    fields: [
-      { key: 'shift_alert_minutes', label: 'Aviso de turno por vencer', unit: 'min', min: 1, max: 120,
-        help: 'Minutos antes del fin del turno en que la habitación se marca en el tablero.' },
-    ],
-  },
-]
-
-const original = ref({})
-const form = reactive({})
+// Todo sale de la API: grupo, nombre, unidad, rango y descripción de cada regla. Las que el sistema lee
+// (system) se pueden editar pero no desactivar; las demás se crean, editan y desactivan desde aquí.
+const rules = ref([])
+const original = ref({}) // valor guardado de cada regla, por clave
+const form = reactive({}) // valor que se está escribiendo, por clave (solo reglas activas)
 const errors = reactive({})
 const loading = ref(true)
 const saving = ref(false)
 const message = ref({ type: '', text: '' })
+
+const formOpen = ref(false)
+const editing = ref(null)
+
+const activeRules = computed(() => rules.value.filter((r) => r.active))
+const inactiveRules = computed(() => rules.value.filter((r) => !r.active))
+
+// Grupos en el orden en que aparecen sus reglas; la etiqueta (RN-02…) es la de la primera que la tenga
+const groups = computed(() => {
+  const byTitle = new Map()
+  for (const rule of activeRules.value) {
+    if (!byTitle.has(rule.group)) byTitle.set(rule.group, { title: rule.group, reference: null, rules: [] })
+    const group = byTitle.get(rule.group)
+    group.reference ??= rule.reference
+    group.rules.push(rule)
+  }
+  return [...byTitle.values()]
+})
+
+const groupNames = computed(() => [...new Set(rules.value.map((r) => r.group))])
 
 const changed = computed(() =>
   Object.fromEntries(
@@ -58,14 +40,28 @@ const changed = computed(() =>
   ),
 )
 
+// Pone al día la lista sin perder lo que el usuario escribió en otras reglas y todavía no guardó
+function applyRules(list) {
+  const previous = original.value
+  const next = Object.fromEntries(list.map((r) => [r.key, r.value]))
+  const activeKeys = new Set(list.filter((r) => r.active).map((r) => r.key))
+  for (const key of Object.keys(form)) {
+    if (!activeKeys.has(key)) delete form[key]
+  }
+  for (const key of activeKeys) {
+    const untouched = !(key in form) || String(form[key]) === String(previous[key])
+    if (untouched) form[key] = next[key]
+  }
+  original.value = next
+  rules.value = list
+}
+
 async function load() {
   loading.value = true
   try {
-    const list = await getSettings()
-    original.value = Object.fromEntries(list.map((s) => [s.key, s.value]))
-    Object.assign(form, original.value)
+    applyRules(await getSettings())
   } catch (e) {
-    message.value = { type: 'error', text: `No se pudieron cargar las reglas (${errorCode(e)}).` }
+    message.value = { type: 'error', text: `No se pudo cargar la configuración (${errorCode(e)}).` }
   } finally {
     loading.value = false
   }
@@ -75,10 +71,10 @@ onMounted(load)
 
 function validate() {
   let ok = true
-  for (const field of GROUPS.flatMap((g) => g.fields)) {
-    const value = Number(form[field.key])
-    const valid = form[field.key] !== '' && Number.isInteger(value) && value >= field.min && value <= field.max
-    errors[field.key] = valid ? '' : `Entero entre ${field.min} y ${field.max}.`
+  for (const rule of activeRules.value) {
+    const value = Number(form[rule.key])
+    const valid = form[rule.key] !== '' && Number.isInteger(value) && value >= rule.min && value <= rule.max
+    errors[rule.key] = valid ? '' : `Entero entre ${rule.min} y ${rule.max}.`
     ok &&= valid
   }
   return ok
@@ -90,15 +86,13 @@ async function save() {
   saving.value = true
   try {
     const payload = Object.fromEntries(Object.entries(changed.value).map(([k, v]) => [k, Number(v)]))
-    const list = await updateSettings(payload)
-    original.value = Object.fromEntries(list.map((s) => [s.key, s.value]))
-    Object.assign(form, original.value)
-    message.value = { type: 'ok', text: 'Reglas guardadas. Aplican a las operaciones que se registren desde ahora.' }
+    applyRules(await updateSettings(payload))
+    message.value = { type: 'ok', text: 'Configuración guardada. Los nuevos valores se usan desde este momento.' }
   } catch (e) {
     const code = errorCode(e)
     message.value = {
       type: 'error',
-      text: code === 'invalid_setting_value' ? 'El servidor rechazó algún valor. Revisa los rangos.' : `No se pudieron guardar (${code}).`,
+      text: code === 'invalid_setting_value' ? 'El servidor rechazó algún valor. Revisa los rangos.' : `No se pudo guardar la configuración (${code}).`,
     }
   } finally {
     saving.value = false
@@ -109,15 +103,48 @@ function reset() {
   Object.assign(form, original.value)
   Object.keys(errors).forEach((key) => (errors[key] = ''))
 }
+
+function openForm(rule = null) {
+  editing.value = rule
+  formOpen.value = true
+}
+
+async function onSaved(rule, wasEdit) {
+  formOpen.value = false
+  message.value = { type: 'ok', text: wasEdit ? `Se actualizó ${rule.name}.` : `Se agregó ${rule.name}.` }
+  try {
+    applyRules(await getSettings())
+  } catch (e) {
+    message.value = { type: 'error', text: `Se guardó, pero no se pudo recargar la lista (${errorCode(e)}).` }
+  }
+}
+
+async function toggle(rule) {
+  try {
+    await setSettingActive(rule.key, !rule.active)
+    message.value = {
+      type: 'ok',
+      text: rule.active ? `Se desactivó ${rule.name}. Puedes reactivarla en "Desactivadas".` : `Se reactivó ${rule.name}.`,
+    }
+    applyRules(await getSettings())
+  } catch (e) {
+    const code = errorCode(e)
+    message.value = {
+      type: 'error',
+      text: code === 'setting_protected' ? 'Esta regla la usa el sistema y no se puede desactivar.' : `No se pudo cambiar el estado (${code}).`,
+    }
+  }
+}
 </script>
 
 <template>
   <section class="page rules">
     <header class="page-head">
       <div>
-        <h1>Reglas de operación</h1>
-        <p class="page-sub">Tiempos y porcentajes que usa el sistema. Se guardan en la base, no en el código.</p>
+        <h1>Configuración</h1>
+        <p class="page-sub">Tiempos y porcentajes que usa el sistema.</p>
       </div>
+      <button type="button" class="btn btn-primary" :disabled="loading" @click="openForm()">Nueva regla</button>
     </header>
 
     <p v-if="!SETTINGS_CONNECTED" class="notice notice-warn">
@@ -125,30 +152,50 @@ function reset() {
       cambios no se guardan.
     </p>
 
-    <p v-if="loading" class="empty-state">Cargando reglas…</p>
+    <p v-if="loading" class="empty-state">Cargando configuración…</p>
 
     <form v-else class="groups" novalidate @submit.prevent="save">
-      <section v-for="group in GROUPS" :key="group.title" class="panel group">
-        <h2>{{ group.title }} <small>{{ group.rule }}</small></h2>
-        <div v-for="field in group.fields" :key="field.key" class="setting">
+      <section v-for="group in groups" :key="group.title" class="panel group">
+        <h2>{{ group.title }} <small v-if="group.reference">{{ group.reference }}</small></h2>
+        <div v-for="rule in group.rules" :key="rule.key" class="setting">
           <div class="text">
-            <label :for="field.key">{{ field.label }}</label>
-            <p>{{ field.help }}</p>
+            <label :for="rule.key">{{ rule.name }}</label>
+            <span v-if="!rule.system" class="tag tag-info">Propia</span>
+            <p v-if="rule.description">{{ rule.description }}</p>
+            <div class="row-actions">
+              <button type="button" class="text-btn" @click="openForm(rule)">Editar</button>
+              <button v-if="!rule.system" type="button" class="text-btn danger" @click="toggle(rule)">Desactivar</button>
+            </div>
           </div>
           <div class="value">
             <input
-              :id="field.key"
-              v-model="form[field.key]"
+              :id="rule.key"
+              v-model="form[rule.key]"
               class="input"
               type="number"
               step="1"
-              :min="field.min"
-              :max="field.max"
+              :min="rule.min"
+              :max="rule.max"
               inputmode="numeric"
-              :aria-invalid="Boolean(errors[field.key])"
+              :aria-invalid="Boolean(errors[rule.key])"
             />
-            <span class="unit">{{ field.unit }}</span>
-            <span v-if="errors[field.key]" class="field-error">{{ errors[field.key] }}</span>
+            <span class="unit">{{ rule.unit }}</span>
+            <span v-if="errors[rule.key]" class="field-error">{{ errors[rule.key] }}</span>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="inactiveRules.length" class="panel group">
+        <h2>Desactivadas <small>{{ inactiveRules.length }}</small></h2>
+        <div v-for="rule in inactiveRules" :key="rule.key" class="setting inactive">
+          <div class="text">
+            <label>{{ rule.name }}</label>
+            <p v-if="rule.description">{{ rule.description }}</p>
+            <p class="muted">{{ rule.group }} · valor guardado {{ rule.value }} {{ rule.unit }}</p>
+          </div>
+          <div class="value">
+            <button type="button" class="text-btn" @click="openForm(rule)">Editar</button>
+            <button type="button" class="text-btn" @click="toggle(rule)">Reactivar</button>
           </div>
         </div>
       </section>
@@ -162,16 +209,20 @@ function reset() {
           Descartar cambios
         </button>
         <button type="submit" class="btn btn-primary" :disabled="saving || !Object.keys(changed).length">
-          {{ saving ? 'Guardando…' : 'Guardar reglas' }}
+          {{ saving ? 'Guardando…' : 'Guardar configuración' }}
         </button>
       </div>
     </form>
+
+    <RuleFormDialog :open="formOpen" :rule="editing" :groups="groupNames" @close="formOpen = false" @saved="onSaved" />
   </section>
 </template>
 
 <style scoped>
 .rules {
+  width: 100%;
   max-width: 820px;
+  margin-inline: auto;
 }
 
 .groups {
@@ -210,10 +261,30 @@ function reset() {
   font-weight: 700;
 }
 
+.text .tag {
+  margin-left: 8px;
+}
+
 .text p {
   margin: 4px 0 0;
   color: var(--ink-2);
   font-size: 14px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.inactive .text label {
+  color: var(--ink-2);
+}
+
+.inactive .value {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
 }
 
 .value {
