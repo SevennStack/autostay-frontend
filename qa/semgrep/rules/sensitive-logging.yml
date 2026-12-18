@@ -1,0 +1,16 @@
+rules:
+  - id: autostay.console-log-sensitive
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      console.$M recibe `$X`, que parece un token, una contrasena o una placa. La consola del navegador la ve
+      cualquier extension y queda en reportes de errores. No registrar credenciales ni placas.
+    metadata:
+      category: security
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+      owasp: "A09:2021 - Security Logging and Monitoring Failures"
+    patterns:
+      - pattern: console.$M(..., $X, ...)
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?i).*(token|password|contrasena|authorization|plate|placa).*'

@@ -12,7 +12,7 @@
 #   EVIDENCE_DIR    carpeta de salida (por defecto docs/qa/evidence)
 set -euo pipefail
 
-SEMGREP_IMAGE="${SEMGREP_IMAGE:-semgrep/semgrep:1.188.0}"
+SEMGREP_IMAGE="${SEMGREP_IMAGE:-semgrep/semgrep:1.189.0}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 REPO_NAME="$(basename "$REPO_ROOT")"
 EVIDENCE_DIR="${EVIDENCE_DIR:-docs/qa/evidence}"

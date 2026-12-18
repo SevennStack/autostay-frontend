@@ -1,0 +1,4 @@
+gitleaks --log-opts=--all repo=autostay-frontend 2026-12-18T13:45:42-06:00
+7:45PM INF 71 commits scanned.
+7:45PM INF scanned ~1228922 bytes (1.23 MB) in 298ms
+7:45PM INF no leaks found
