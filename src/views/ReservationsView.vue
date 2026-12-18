@@ -22,11 +22,16 @@ const STATUS = {
   FULFILLED: { label: 'Llegó', tag: 'tag-ok' },
   NO_SHOW: { label: 'No llegó', tag: 'tag-danger' },
   CANCELLED: { label: 'Cancelada', tag: '' },
+  VOIDED: { label: 'Anulada', tag: '' },
 }
 
 const ERRORS = {
   reservation_not_pending: 'Esa reserva ya no está pendiente. La lista se actualizó.',
-  reservation_expired: 'Pasaron más de 20 minutos de la hora pactada: la reserva ya venció.',
+  reservation_not_cancellable: 'Esa reserva ya no está pendiente. La lista se actualizó.',
+  reservation_not_arrivable: 'Esa reserva ya no está pendiente. La lista se actualizó.',
+  reservation_expired: 'Pasó la tolerancia de la hora pactada: la reserva ya venció.',
+  reservation_arrival_expired: 'Pasó la tolerancia de la hora pactada: la reserva ya venció.',
+  cash_register_closed: 'Abre tu caja para devolver el anticipo.',
   room_not_available: 'La habitación no está disponible para registrar la llegada.',
   network_error: 'No hay conexión con el servidor.',
 }
@@ -47,7 +52,8 @@ const methods = ref([])
 const formOpen = ref(false)
 
 const cancelling = ref(null)
-const cancelReason = ref('')
+const refundDeposit = ref(false)
+const refundMethodId = ref(null)
 const working = ref(false)
 
 async function load() {
@@ -135,14 +141,24 @@ async function arrive(reservation) {
 
 function startCancel(reservation) {
   cancelling.value = reservation
-  cancelReason.value = ''
+  refundDeposit.value = false
+  refundMethodId.value = methods.value[0]?.id ?? null
 }
 
 async function confirmCancel() {
   working.value = true
   try {
-    await cancelReservation(cancelling.value.id, cancelReason.value.trim() || null)
-    message.value = { type: 'ok', text: `Reserva de la habitación ${cancelling.value.roomNumber} cancelada. La habitación vuelve a Libre.` }
+    const result = await cancelReservation(
+      cancelling.value.id,
+      refundDeposit.value ? { refundDeposit: true, paymentMethodId: refundMethodId.value } : null,
+    )
+    const refunded = Number(result.refundedAmount ?? 0)
+    message.value = {
+      type: 'ok',
+      text: `Reserva de la habitación ${cancelling.value.roomNumber} cancelada; vuelve a Libre. ${
+        refunded > 0 ? `Se devolvieron ${formatQ(refunded)} al cliente.` : 'El anticipo quedó retenido.'
+      }`,
+    }
     cancelling.value = null
     load()
   } catch (e) {
@@ -276,10 +292,19 @@ function formatDay(iso) {
       @close="cancelling = null"
     >
       <form v-if="cancelling" class="cancel" @submit.prevent="confirmCancel">
-        <p class="muted">La habitación vuelve a Libre. El servidor decide si el anticipo se devuelve o se retiene.</p>
-        <div class="field">
-          <label for="cancel-reason">Motivo (opcional)</label>
-          <input id="cancel-reason" v-model="cancelReason" class="input" maxlength="300" />
+        <p class="muted">
+          La habitación vuelve a Libre. El anticipo de {{ formatQ(cancelling.depositAmount) }} se retiene, salvo que
+          decidas devolverlo; la devolución queda como un movimiento aparte en tu caja.
+        </p>
+        <label class="check">
+          <input v-model="refundDeposit" type="checkbox" />
+          Devolver el anticipo al cliente
+        </label>
+        <div v-if="refundDeposit" class="field">
+          <label for="refund-method">Devolver en</label>
+          <select id="refund-method" v-model="refundMethodId" class="input">
+            <option v-for="m in methods" :key="m.id" :value="m.id">{{ m.name }}</option>
+          </select>
         </div>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" @click="cancelling = null">Volver</button>
@@ -339,5 +364,18 @@ function formatDay(iso) {
 
 .cancel p {
   margin: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--crimson);
 }
 </style>

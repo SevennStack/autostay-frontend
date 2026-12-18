@@ -12,6 +12,11 @@ const ERRORS = {
   room_already_reserved: 'Esa habitación ya tiene una reserva pendiente.',
   cash_register_closed: 'Abre tu caja para cobrar el anticipo.',
   arrival_in_past: 'La hora de llegada debe ser futura.',
+  expected_arrival_must_be_future: 'La hora de llegada debe ser futura.',
+  reservation_estimate_invalid: 'No se pudo calcular el monto para ese turno y hora. Prueba otra hora.',
+  pricing_configuration_not_found: 'No hay tarifa configurada para ese tipo y turno.',
+  invalid_license_plate: 'La placa no tiene un formato válido.',
+  outside_stay_shift_schedule: 'El turno noche solo se vende de 22:00 a 06:00.',
   customer_identifier_conflict: 'La placa y el código pertenecen a clientes distintos.',
   network_error: 'No hay conexión con el servidor.',
 }
@@ -203,6 +208,7 @@ async function submit() {
           <p class="muted small">
             Si el cliente no llega antes de las {{ formatClock(quote.expiresAt) }}, la reserva se cancela, la habitación
             vuelve a Libre y el anticipo se retiene.
+            <template v-if="quote.approximate"> El monto exacto lo confirma el servidor al reservar.</template>
           </p>
         </template>
         <p v-else class="muted small">Calculando el anticipo…</p>

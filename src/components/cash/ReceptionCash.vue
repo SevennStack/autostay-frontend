@@ -150,10 +150,26 @@ function onClosed(result) {
             <dd>{{ formatQ(summary.expectedCash) }}</dd>
           </div>
         </dl>
+        <dl v-else-if="summary.expectedCash !== null && summary.expectedCash !== undefined" class="totals">
+          <div>
+            <dt>Cobrado en efectivo</dt>
+            <dd>{{ formatQ(summary.cashPayments) }}</dd>
+          </div>
+          <div v-if="summary.cashRefunds">
+            <dt>Devoluciones en efectivo</dt>
+            <dd>−{{ formatQ(summary.cashRefunds) }}</dd>
+          </div>
+          <div>
+            <dt>Efectivo esperado en caja</dt>
+            <dd>{{ formatQ(summary.expectedCash) }}</dd>
+          </div>
+        </dl>
         <p v-else class="muted">
           Los cobros y anticipos de tu turno se registran en esta caja. El efectivo esperado se calcula al cerrarla.
         </p>
-        <button v-if="summary.methods" type="button" class="text-btn refresh" @click="load">Actualizar totales</button>
+        <button v-if="summary.methods || summary.expectedCash != null" type="button" class="text-btn refresh" @click="load">
+          Actualizar totales
+        </button>
       </section>
 
       <!-- Sin caja abierta -->

@@ -1,12 +1,11 @@
 import http, { cleanParams, errorCode } from './http'
 import * as mock from './mocks/cash'
 
-// La caja ya existe en el backend (/api/cash-registers). Faltan el catálogo de turnos del
-// personal y el resumen de cobros por método: mientras no existan, el catálogo es el mismo
-// que se siembra en staff_shift y el resumen no se muestra. Contrato en docs/contrato-api-caja.md
+// La caja usa el backend real: /api/cash-registers, /api/staff-shifts y el resumen previo al
+// cierre (/api/cash-registers/{id}/summary). Contrato en docs/contrato-api-caja.md
 export const CASH_CONNECTED = true
-export const STAFF_SHIFTS_CONNECTED = false
-export const CASH_SUMMARY_CONNECTED = false
+export const STAFF_SHIFTS_CONNECTED = true
+export const CASH_SUMMARY_CONNECTED = true
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 const SHIFT_LABELS = { MORNING: 'Mañana', AFTERNOON: 'Tarde', NIGHT: 'Noche' }
@@ -26,7 +25,7 @@ function toShift(register) {
 export async function getStaffShifts() {
   if (useMocks || !STAFF_SHIFTS_CONNECTED) return mock.getStaffShifts()
   const { data } = await http.get('/api/staff-shifts')
-  return data
+  return data.map((s) => ({ ...s, name: SHIFT_LABELS[s.name] ?? s.name }))
 }
 
 // Caja abierta del usuario autenticado, o null si no tiene
@@ -49,13 +48,20 @@ export async function openCashShift({ staffShiftId, openingAmount }) {
 }
 
 /**
- * Caja con sus totales. Mientras no exista el resumen, se lee la caja sola: sin cobros por
- * método y sin efectivo esperado, que el servidor calcula al cerrar.
+ * Caja con el efectivo esperado antes de cerrar: fondo inicial, pagos y devoluciones en
+ * efectivo. El backend no desglosa por método, así que methods queda vacío.
  */
 export async function getCashShiftSummary(id) {
   if (useMocks) return mock.getCashShiftSummary(id)
-  const { data } = await http.get(`/api/cash-registers/${id}${CASH_SUMMARY_CONNECTED ? '/summary' : ''}`)
-  return toShift(data)
+  const { data: register } = await http.get(`/api/cash-registers/${id}`)
+  if (!CASH_SUMMARY_CONNECTED) return toShift(register)
+  const { data: summary } = await http.get(`/api/cash-registers/${id}/summary`)
+  return toShift({
+    ...register,
+    cashPayments: Number(summary.cashPayments),
+    cashRefunds: Number(summary.cashRefunds),
+    expectedCash: Number(summary.expectedCash),
+  })
 }
 
 /**
