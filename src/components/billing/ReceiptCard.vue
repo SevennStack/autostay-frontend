@@ -17,7 +17,8 @@ function formatDateTime(iso) {
     <header class="head">
       <div>
         <p class="brand">AutoStay</p>
-        <h2>Comprobante {{ receipt.receiptNumber }}</h2>
+        <h2>Comprobante de pago</h2>
+        <p class="number">{{ receipt.receiptNumber }}</p>
         <p class="muted">Comprobante simulado, sin validez fiscal.</p>
       </div>
       <p class="date">{{ formatDateTime(receipt.chargedAt) }}</p>
@@ -80,6 +81,16 @@ function formatDateTime(iso) {
   display: flex;
   justify-content: space-between;
   gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.number {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
 }
 
 .head p {
@@ -101,9 +112,11 @@ function formatDateTime(iso) {
 }
 
 .date {
+  flex: none;
   color: var(--ink-2);
   font-size: 14px;
   text-align: right;
+  white-space: nowrap;
 }
 
 .meta {

@@ -84,6 +84,37 @@ function printReceipt() {
   window.print()
 }
 
+// Totales de los cobros que se ven en la lista
+const kpis = computed(() => {
+  const total = charges.value.reduce((sum, c) => sum + Number(c.total || 0), 0)
+  const due = charges.value.reduce((sum, c) => sum + Number(c.balanceDue || 0), 0)
+  const voided = charges.value.reduce((n, c) => n + (c.payments ?? []).filter((p) => p.voided).length, 0)
+  return { total, due, voided, count: charges.value.length, ticket: charges.value.length ? total / charges.value.length : 0 }
+})
+
+// Filas con un encabezado por día y el total cobrado ese día
+const rows = computed(() => {
+  const out = []
+  let current = null
+  for (const charge of charges.value) {
+    const day = new Date(charge.chargedAt).toLocaleDateString('es-GT', { weekday: 'long', day: 'numeric', month: 'long' })
+    if (!current || current.day !== day) {
+      current = { day, key: `d-${day}`, total: 0, count: 0 }
+      out.push(current)
+    }
+    current.total += Number(charge.total || 0)
+    current.count += 1
+    out.push({ charge, key: charge.chargeId })
+  }
+  return out
+})
+
+const METHOD_CLASS = { Efectivo: 'cash', Tarjeta: 'card', Transferencia: 'transfer' }
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
 function formatDate(iso) {
   return new Date(iso).toLocaleString('es-GT', { dateStyle: 'short', timeStyle: 'short', hour12: false })
 }
@@ -111,6 +142,26 @@ function formatDate(iso) {
         {{ message.text }}
       </p>
 
+      <div v-if="charges.length" class="kpis">
+        <div class="kpi main">
+          <span>Cobrado en la lista</span>
+          <strong>{{ formatQ(kpis.total) }}</strong>
+          <small>{{ kpis.count }} {{ kpis.count === 1 ? 'cobro' : 'cobros' }}</small>
+        </div>
+        <div class="kpi">
+          <span>Ticket promedio</span>
+          <strong>{{ formatQ(kpis.ticket) }}</strong>
+        </div>
+        <div class="kpi" :class="{ warn: kpis.due > 0 }">
+          <span>Saldo pendiente</span>
+          <strong>{{ formatQ(kpis.due) }}</strong>
+        </div>
+        <div class="kpi" :class="{ warn: kpis.voided }">
+          <span>Pagos anulados</span>
+          <strong>{{ kpis.voided }}</strong>
+        </div>
+      </div>
+
       <p v-if="loading && !charges.length" class="empty-state">Cargando cobros…</p>
       <p v-else-if="!charges.length" class="empty-state">Todavía no hay cobros.</p>
 
@@ -118,9 +169,9 @@ function formatDate(iso) {
         <table class="table">
           <thead>
             <tr>
-              <th>Comprobante</th>
-              <th>Fecha</th>
+              <th>Hora</th>
               <th>Habitación</th>
+              <th>Comprobante</th>
               <th>Pagos</th>
               <th class="num">Total</th>
               <th class="num">Saldo</th>
@@ -128,21 +179,36 @@ function formatDate(iso) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in charges" :key="c.chargeId">
-              <td class="receipt-number">{{ c.receiptNumber }}</td>
-              <td>{{ formatDate(c.chargedAt) }}</td>
-              <td>{{ c.roomNumber }} <span class="sub">{{ c.roomType }}</span></td>
+            <template v-for="row in rows" :key="row.key">
+            <tr v-if="row.day" class="day-row">
+              <td colspan="4">{{ row.day }}</td>
+              <td class="num">{{ formatQ(row.total) }}</td>
+              <td colspan="2" class="day-count">{{ row.count }} {{ row.count === 1 ? 'cobro' : 'cobros' }}</td>
+            </tr>
+            <tr v-else>
+              <td class="time">{{ formatTime(row.charge.chargedAt) }}</td>
               <td>
-                <span v-for="p in c.payments" :key="p.paymentId" class="pay" :class="{ voided: p.voided }">
+                <strong class="room">{{ row.charge.roomNumber }}</strong>
+                <span class="sub">{{ row.charge.roomType }}</span>
+              </td>
+              <td class="receipt-number">{{ row.charge.receiptNumber }}</td>
+              <td>
+                <span
+                  v-for="p in row.charge.payments"
+                  :key="p.paymentId"
+                  class="pay"
+                  :class="[METHOD_CLASS[p.method], { voided: p.voided }]"
+                >
                   {{ p.method }} {{ formatQ(p.amount) }}
                 </span>
               </td>
-              <td class="num">{{ formatQ(c.total) }}</td>
-              <td class="num" :class="{ due: c.balanceDue > 0 }">{{ formatQ(c.balanceDue) }}</td>
+              <td class="num">{{ formatQ(row.charge.total) }}</td>
+              <td class="num" :class="{ due: row.charge.balanceDue > 0 }">{{ formatQ(row.charge.balanceDue) }}</td>
               <td class="actions">
-                <button type="button" class="text-btn" @click="openReceipt(c)">Ver comprobante</button>
+                <button type="button" class="text-btn" @click="openReceipt(row.charge)">Ver comprobante</button>
               </td>
             </tr>
+            </template>
           </tbody>
         </table>
       </div>
@@ -304,5 +370,114 @@ function formatDate(iso) {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+.kpis {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  --tone: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.kpi span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.kpi strong {
+  color: var(--tone);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.kpi.main {
+  border-color: color-mix(in srgb, var(--crimson) 50%, var(--line));
+  background: linear-gradient(150deg, var(--crimson-soft), var(--surface) 70%);
+}
+
+.kpi.main strong {
+  font-size: 32px;
+}
+
+.kpi.warn {
+  --tone: var(--alert);
+}
+
+.day-row td {
+  padding-top: 18px !important;
+  padding-bottom: 8px !important;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.day-row .num {
+  color: var(--ink);
+}
+
+.day-count {
+  text-transform: none;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.room {
+  margin-right: 6px;
+  font-size: 16px;
+}
+
+.receipt-number {
+  color: var(--ink-2) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.03em;
+}
+
+.pay {
+  display: inline-block;
+  margin: 2px 6px 2px 0;
+  padding: 3px 10px;
+  border-left: 3px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.pay.cash {
+  border-left-color: var(--ok);
+}
+
+.pay.card {
+  border-left-color: var(--info, #6b8cff);
+}
+
+.pay.transfer {
+  border-left-color: var(--alert);
+}
+
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 </style>

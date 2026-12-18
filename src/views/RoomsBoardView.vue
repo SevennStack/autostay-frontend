@@ -9,6 +9,9 @@ import { ROLES } from '@/config/roles'
 import { ROOM_STATUS, STATUS_ORDER } from '@/config/rooms'
 import { roomTiming } from '@/utils/roomTiming'
 import RoomCard from '@/components/RoomCard.vue'
+import AppDialog from '@/components/AppDialog.vue'
+import { SHIFT_LABELS } from '@/config/rooms'
+import { formatClock, formatMinutes, minutesSince } from '@/utils/time'
 import { useBoardEvents } from '@/composables/useBoardEvents'
 
 // Fuente de actualización: el canal SSE /api/rooms/events avisa cada cambio y se vuelve a
@@ -147,7 +150,20 @@ const updatedText = computed(() => {
   return seconds < 60 ? `Actualizado hace ${seconds} s` : `Actualizado hace ${Math.round(seconds / 60)} min`
 })
 
+// Ficha de solo lectura: gerencia la ve para cualquier habitación; recepción para las que
+// no llevan a una acción (reservada, en limpieza, mantenimiento)
+const infoRoom = ref(null)
+const infoTiming = computed(() => (infoRoom.value ? roomTiming(infoRoom.value, now.value) : null))
+
+function since(iso) {
+  return iso ? `desde las ${formatClock(iso)}, hace ${formatMinutes(minutesSince(iso, now.value))}` : ''
+}
+
 function openRoom(room) {
+  if (auth.role !== ROLES.RECEPTIONIST || !['AVAILABLE', 'OCCUPIED'].includes(room.status)) {
+    infoRoom.value = room
+    return
+  }
   if (room.status === 'AVAILABLE') {
     router.push({ name: 'entradas-salidas', query: { tab: 'entrada', habitacion: room.id } })
   } else if (room.status === 'OCCUPIED') {
@@ -237,6 +253,85 @@ function openRoom(room) {
         </ul>
       </aside>
     </div>
+
+    <AppDialog :open="Boolean(infoRoom)" :title="infoRoom ? `Habitación ${infoRoom.number}` : ''" @close="infoRoom = null">
+      <div v-if="infoRoom" class="info" :style="{ '--status': ROOM_STATUS[infoRoom.status]?.color }">
+        <div class="info-head">
+          <span class="info-status"><i></i>{{ ROOM_STATUS[infoRoom.status]?.label }}</span>
+          <span class="muted">{{ since(infoRoom.statusSince) }}</span>
+        </div>
+
+        <dl class="info-grid">
+          <div>
+            <dt>Tipo</dt>
+            <dd>{{ infoRoom.roomType }}</dd>
+          </div>
+          <div>
+            <dt>Garaje</dt>
+            <dd>{{ infoRoom.garageNumber ?? '—' }}</dd>
+          </div>
+
+          <template v-if="infoRoom.stay">
+            <div>
+              <dt>Cliente</dt>
+              <dd>{{ infoRoom.stay.plate ?? 'Código anónimo' }}</dd>
+            </div>
+            <div>
+              <dt>Turno</dt>
+              <dd>{{ SHIFT_LABELS[infoRoom.stay.shiftCode] ?? infoRoom.stay.shiftCode }}</dd>
+            </div>
+            <div>
+              <dt>Entrada</dt>
+              <dd>{{ formatClock(infoRoom.stay.checkInAt) }}</dd>
+            </div>
+            <div>
+              <dt>Salida prevista</dt>
+              <dd>{{ formatClock(infoRoom.stay.expectedCheckOutAt) }}</dd>
+            </div>
+          </template>
+
+          <template v-if="infoRoom.reservation">
+            <div>
+              <dt>Llegada esperada</dt>
+              <dd>{{ formatClock(infoRoom.reservation.expectedArrivalAt) }}</dd>
+            </div>
+            <div>
+              <dt>Se libera a las</dt>
+              <dd>{{ formatClock(infoRoom.reservation.expiresAt) }}</dd>
+            </div>
+          </template>
+
+          <div v-if="infoRoom.housekeeper || infoRoom.cleaning">
+            <dt>Camarera</dt>
+            <dd>{{ infoRoom.housekeeper ?? 'En cola, sin asignar' }}</dd>
+          </div>
+          <div v-if="infoRoom.cleaning?.startedAt">
+            <dt>Empezó a limpiar</dt>
+            <dd>{{ formatClock(infoRoom.cleaning.startedAt) }}</dd>
+          </div>
+        </dl>
+
+        <p v-if="infoRoom.maintenanceNote" class="info-note">{{ infoRoom.maintenanceNote }}</p>
+        <p v-if="infoTiming && infoTiming.tone !== 'normal'" class="info-alert" :class="`tone-${infoTiming.tone}`">
+          {{ infoTiming.text }}
+        </p>
+
+        <div class="info-actions">
+          <button
+            v-if="auth.role === ROLES.MANAGER && ['CLEANING', 'MAINTENANCE'].includes(infoRoom.status)"
+            type="button"
+            class="btn btn-secondary"
+            @click="router.push({ name: 'supervision-limpieza' })"
+          >
+            Ver en Limpieza
+          </button>
+          <button type="button" class="btn btn-primary" @click="infoRoom = null">Cerrar</button>
+        </div>
+        <p v-if="auth.role !== ROLES.RECEPTIONIST" class="muted small">
+          Vista de consulta: las entradas, salidas y cobros los registra recepción.
+        </p>
+      </div>
+    </AppDialog>
   </section>
 </template>
 
@@ -456,5 +551,90 @@ function openRoom(room) {
   .type-select {
     width: 100%;
   }
+}
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: min(440px, 80vw);
+}
+
+.info p {
+  margin: 0;
+}
+
+.info-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.info-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--status) 16%, transparent);
+  color: var(--status);
+  font-weight: 700;
+}
+
+.info-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status);
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.info-grid dt {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.info-grid dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.info-note {
+  padding: 12px 14px;
+  border-left: 3px solid var(--estado-mantenimiento);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.info-alert {
+  font-weight: 700;
+}
+
+.info-alert.tone-warn {
+  color: var(--alert);
+}
+
+.info-alert.tone-danger {
+  color: var(--danger);
+}
+
+.info-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.small {
+  font-size: 12px;
 }
 </style>

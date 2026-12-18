@@ -53,6 +53,41 @@ const done = computed(() => tasks.value.filter((t) => t.status === 'COMPLETED'))
 const average = computed(() =>
   done.value.length ? done.value.reduce((sum, t) => sum + t.durationMinutes, 0) / done.value.length : 0,
 )
+function duration(minutes) {
+  return minutes < 1 ? 'menos de 1 min' : formatMinutes(minutes)
+}
+
+// Cada camarera con lo que tiene ahora y lo que lleva hoy
+const staff = computed(() =>
+  housekeepers.value
+    .map((h) => {
+      const mine = tasks.value.filter((t) => t.housekeeperId === h.id || (!t.housekeeperId && t.housekeeperName === h.fullName))
+      const finished = mine.filter((t) => t.status === 'COMPLETED')
+      const current = mine.find((t) => t.status === 'IN_PROGRESS')
+      const assigned = mine.filter((t) => t.status === 'ASSIGNED').length
+      return {
+        ...h,
+        current,
+        assigned,
+        doneCount: finished.length,
+        average: finished.length ? finished.reduce((sum, t) => sum + t.durationMinutes, 0) / finished.length : null,
+        state: current ? 'busy' : assigned ? 'assigned' : 'free',
+      }
+    })
+    .sort((a, b) => ({ busy: 0, assigned: 1, free: 2 })[a.state] - ({ busy: 0, assigned: 1, free: 2 })[b.state]),
+)
+
+const kpis = computed(() => ({
+  queued: open.value.filter((t) => t.status === 'PENDING').length,
+  cleaning: open.value.filter((t) => t.status === 'IN_PROGRESS').length,
+  done: done.value.length,
+  free: staff.value.filter((h) => h.state === 'free').length,
+}))
+
+function openLabel(n) {
+  return n === 0 ? 'libre' : n === 1 ? '1 abierta' : `${n} abiertas`
+}
+
 const openFaults = computed(() => faults.value.filter((f) => f.status !== 'RESOLVED').length)
 
 async function load() {
@@ -146,6 +181,30 @@ function formatDate(iso) {
       <button type="button" class="btn btn-secondary" @click="load">Actualizar</button>
     </header>
 
+    <div v-if="!loading" class="kpis">
+      <div class="kpi" :class="{ warn: kpis.queued }">
+        <span>En cola</span>
+        <strong>{{ kpis.queued }}</strong>
+        <small>{{ kpis.queued ? 'esperando camarera libre' : 'nada esperando' }}</small>
+      </div>
+      <div class="kpi">
+        <span>Limpiando ahora</span>
+        <strong>{{ kpis.cleaning }}</strong>
+      </div>
+      <div class="kpi">
+        <span>Terminadas hoy</span>
+        <strong>{{ kpis.done }}</strong>
+      </div>
+      <div class="kpi">
+        <span>Tiempo promedio</span>
+        <strong>{{ done.length ? duration(average) : '—' }}</strong>
+      </div>
+      <div class="kpi">
+        <span>Camareras libres</span>
+        <strong>{{ kpis.free }} <small>de {{ staff.length }}</small></strong>
+      </div>
+    </div>
+
     <p v-if="!HOUSEKEEPING_CONNECTED" class="notice notice-warn">
       Vista previa con datos de ejemplo: el backend todavía no publica las tareas de limpieza ni las fallas.
     </p>
@@ -166,7 +225,8 @@ function formatDate(iso) {
     <p v-if="loading" class="empty-state">Cargando…</p>
 
     <!-- Limpiezas -->
-    <template v-else-if="tab === 'cleaning'">
+    <div v-else-if="tab === 'cleaning'" class="sup-layout">
+      <div class="sup-main">
       <p v-if="!open.length" class="empty-state">No hay habitaciones esperando limpieza.</p>
       <div v-else class="table-wrap">
         <table class="table">
@@ -196,7 +256,7 @@ function formatDate(iso) {
                 >
                   <option value="" disabled>Elegir camarera</option>
                   <option v-for="h in housekeepers" :key="h.id" :value="h.id">
-                    {{ h.fullName }} ({{ h.openTasks }} abiertas)
+                    {{ h.fullName }} ({{ openLabel(h.openTasks) }})
                   </option>
                 </select>
               </td>
@@ -222,13 +282,35 @@ function formatDate(iso) {
                 <td>{{ task.roomNumber }} <span class="sub">{{ task.roomType }}</span></td>
                 <td>{{ task.housekeeperName }}</td>
                 <td>{{ formatClock(task.completedAt) }}</td>
-                <td class="num">{{ formatMinutes(task.durationMinutes) }}</td>
+                <td class="num">{{ duration(task.durationMinutes) }}</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-    </template>
+      </div>
+
+      <aside class="panel staff">
+        <h2>Camareras</h2>
+        <p v-if="!staff.length" class="muted">No hay camareras activas en la sucursal.</p>
+        <ul v-else>
+          <li v-for="h in staff" :key="h.id" :class="h.state">
+            <span class="avatar" aria-hidden="true">{{ h.fullName.charAt(0) }}</span>
+            <div class="who">
+              <strong>{{ h.fullName }}</strong>
+              <span v-if="h.current" class="now">Limpiando la {{ h.current.roomNumber }}, {{ duration(minutesSince(h.current.startedAt, now)) }}</span>
+              <span v-else-if="h.assigned" class="now">{{ h.assigned }} por empezar</span>
+              <span v-else class="now">Libre</span>
+            </div>
+            <div class="today">
+              <strong>{{ h.doneCount }}</strong>
+              <small>{{ h.average !== null ? duration(h.average) : 'hoy' }}</small>
+            </div>
+          </li>
+        </ul>
+        <p class="muted small">El número de la derecha son las limpiezas de hoy y su tiempo promedio.</p>
+      </aside>
+    </div>
 
     <!-- Fallas -->
     <template v-else>
@@ -364,5 +446,175 @@ function formatDate(iso) {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  --tone: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.kpi span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.kpi strong {
+  color: var(--tone);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.kpi strong small {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kpi > small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.kpi.warn {
+  --tone: var(--alert);
+  border-color: color-mix(in srgb, var(--alert) 50%, var(--line));
+}
+
+.sup-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
+  align-items: start;
+}
+
+.sup-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.assignee {
+  min-width: 260px;
+}
+
+.staff {
+  position: sticky;
+  top: 90px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.staff h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.staff p {
+  margin: 0;
+}
+
+.staff ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff li {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.staff li:last-child {
+  border-bottom: none;
+}
+
+.staff .avatar {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 2px solid var(--ok);
+  border-radius: 50%;
+  background: var(--bg);
+  font-weight: 800;
+}
+
+.staff li.busy .avatar {
+  border-color: var(--estado-limpieza);
+}
+
+.staff li.assigned .avatar {
+  border-color: var(--alert);
+}
+
+.staff .who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.staff .now {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.staff li.free .now {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.staff .today {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.staff .today strong {
+  font-size: 20px;
+}
+
+.staff .today small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.small {
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .sup-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .staff {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppPagination from '@/components/AppPagination.vue'
 import { AUDIT_CONNECTED, getAuditLog } from '@/api/audit'
 import { errorCode } from '@/api/http'
@@ -19,6 +19,41 @@ const TABLES = {
 }
 
 const OPERATIONS = { INSERT: 'Alta', UPDATE: 'Cambio' }
+
+// Nombres legibles de los campos y estados más comunes; el resto se muestra tal cual
+const FIELDS = {
+  status: 'Estado',
+  amount: 'Monto',
+  total: 'Total',
+  total_amount: 'Total',
+  quantity: 'Cantidad',
+  unit_price: 'Precio',
+  price: 'Precio',
+  difference: 'Diferencia',
+  declared_cash: 'Declarado',
+  expected_cash: 'Esperado',
+  opening_amount: 'Fondo inicial',
+  check_out_at: 'Salida',
+  delivered_at: 'Entregado',
+  voided: 'Anulado',
+  reason: 'Motivo',
+}
+const VALUES = {
+  PENDING: 'Pendiente',
+  PREPARING: 'En preparación',
+  DELIVERED: 'Entregado',
+  CANCELLED: 'Anulado',
+  ACTIVE: 'Activa',
+  COMPLETED: 'Cerrada',
+  OPEN: 'Abierta',
+  CLOSED: 'Cerrada',
+  CONFIRMED: 'Confirmada',
+  NO_SHOW: 'No llegó',
+  ISSUED: 'Emitido',
+  PAID: 'Pagado',
+  VOIDED: 'Anulado',
+}
+const NOISE = new Set(['id', 'created_at', 'updated_at', 'version'])
 
 const entries = ref([])
 const pageInfo = ref({ page: 0, totalPages: 1, totalElements: 0 })
@@ -67,6 +102,49 @@ function changes(entry) {
   return [...keys]
     .map((key) => ({ key, before: entry.oldValues?.[key], after: entry.newValues?.[key] }))
     .filter((c) => entry.operation === 'INSERT' || JSON.stringify(c.before) !== JSON.stringify(c.after))
+}
+
+function fieldLabel(key) {
+  return FIELDS[key] ?? key.replaceAll('_', ' ')
+}
+
+function pretty(value) {
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'boolean') return value ? 'Sí' : 'No'
+  if (typeof value === 'string' && VALUES[value]) return VALUES[value]
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return formatTime(value)
+  return show(value)
+}
+
+// Resumen en una línea: lo que cambió (o lo principal de un alta), sin abrir el detalle
+function summary(entry) {
+  const list = changes(entry).filter((c) => !NOISE.has(c.key) && !c.key.endsWith('_id'))
+  const known = list.filter((c) => FIELDS[c.key])
+  const picked = (known.length ? known : list).slice(0, 2)
+  return picked.map((c) => ({
+    label: fieldLabel(c.key),
+    before: entry.operation === 'UPDATE' ? pretty(c.before) : null,
+    after: pretty(c.after),
+  }))
+}
+
+// Filas con un encabezado por día
+const rows = computed(() => {
+  const out = []
+  let lastDay = null
+  for (const entry of entries.value) {
+    const day = new Date(entry.loggedAt).toLocaleDateString('es-GT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    if (day !== lastDay) {
+      out.push({ day, key: `d-${day}` })
+      lastDay = day
+    }
+    out.push({ entry, key: entry.id })
+  }
+  return out
+})
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 }
 
 function show(value) {
@@ -119,58 +197,74 @@ function formatDate(iso) {
       <table class="table">
         <thead>
           <tr>
-            <th>Fecha</th>
+            <th>Hora</th>
             <th>Usuario</th>
             <th>Operación</th>
             <th>Registro</th>
+            <th>Qué cambió</th>
             <th><span class="sr-only">Detalle</span></th>
           </tr>
         </thead>
         <tbody>
-          <template v-for="entry in entries" :key="entry.id">
-            <tr>
-              <td class="nowrap">{{ formatDate(entry.loggedAt) }}</td>
+          <template v-for="row in rows" :key="row.key">
+            <tr v-if="row.day" class="day-row">
+              <td colspan="6">{{ row.day }}</td>
+            </tr>
+            <template v-else>
+            <tr :class="['entry', row.entry.operation]">
+              <td class="nowrap time">{{ formatTime(row.entry.loggedAt) }}</td>
               <td>
-                {{ entry.userName ?? 'Sistema' }}
-                <span class="sub">{{ entry.userRole ?? 'Proceso automático' }}</span>
+                {{ row.entry.userName ?? 'Sistema' }}
+                <span class="sub">{{ row.entry.userRole ?? 'Proceso automático' }}</span>
               </td>
               <td>
-                <span class="tag" :class="entry.operation === 'INSERT' ? 'tag-info' : 'tag-warn'">
-                  {{ OPERATIONS[entry.operation] }}
+                <span class="tag" :class="row.entry.operation === 'INSERT' ? 'tag-info' : 'tag-warn'">
+                  {{ OPERATIONS[row.entry.operation] }}
                 </span>
               </td>
-              <td>{{ TABLES[entry.tableName] ?? entry.tableName }} {{ entry.recordId }}</td>
+              <td class="nowrap">
+                <strong>{{ TABLES[row.entry.tableName] ?? row.entry.tableName }}</strong>
+                <span class="rec">#{{ row.entry.recordId }}</span>
+              </td>
+              <td class="what">
+                <span v-for="c in summary(row.entry)" :key="c.label" class="change">
+                  <b>{{ c.label }}</b>
+                  <template v-if="c.before !== null"><span class="before">{{ c.before }}</span><span class="arrow" aria-label="pasó a">→</span></template>
+                  <span class="after">{{ c.after }}</span>
+                </span>
+              </td>
               <td class="actions">
                 <button
                   type="button"
                   class="text-btn"
-                  :aria-expanded="expanded.has(entry.id)"
-                  @click="toggle(entry.id)"
+                  :aria-expanded="expanded.has(row.entry.id)"
+                  @click="toggle(row.entry.id)"
                 >
-                  {{ expanded.has(entry.id) ? 'Ocultar' : 'Ver valores' }}
+                  {{ expanded.has(row.entry.id) ? 'Ocultar' : 'Ver valores' }}
                 </button>
               </td>
             </tr>
-            <tr v-if="expanded.has(entry.id)" class="detail">
-              <td colspan="5">
+            <tr v-if="expanded.has(row.entry.id)" class="detail">
+              <td colspan="6">
                 <table class="diff">
                   <thead>
                     <tr>
                       <th>Campo</th>
-                      <th v-if="entry.operation === 'UPDATE'">Antes</th>
-                      <th>{{ entry.operation === 'UPDATE' ? 'Después' : 'Valor' }}</th>
+                      <th v-if="row.entry.operation === 'UPDATE'">Antes</th>
+                      <th>{{ row.entry.operation === 'UPDATE' ? 'Después' : 'Valor' }}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="c in changes(entry)" :key="c.key">
-                      <td class="field-name">{{ c.key }}</td>
-                      <td v-if="entry.operation === 'UPDATE'" class="before">{{ show(c.before) }}</td>
-                      <td class="after">{{ show(c.after) }}</td>
+                    <tr v-for="c in changes(row.entry)" :key="c.key">
+                      <td class="field-name">{{ fieldLabel(c.key) }}</td>
+                      <td v-if="row.entry.operation === 'UPDATE'" class="before">{{ pretty(c.before) }}</td>
+                      <td class="after">{{ pretty(c.after) }}</td>
                     </tr>
                   </tbody>
                 </table>
               </td>
             </tr>
+            </template>
           </template>
         </tbody>
       </table>
@@ -254,5 +348,67 @@ function formatDate(iso) {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+.day-row td {
+  padding-top: 18px !important;
+  padding-bottom: 8px !important;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.entry td:first-child {
+  box-shadow: inset 3px 0 0 var(--info, #6b8cff);
+}
+
+.entry.UPDATE td:first-child {
+  box-shadow: inset 3px 0 0 var(--alert);
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.rec {
+  margin-left: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.change b {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.change .before {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+
+.change .arrow {
+  color: var(--ink-2);
+}
+
+.change .after {
+  font-weight: 700;
 }
 </style>

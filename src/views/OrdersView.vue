@@ -8,6 +8,7 @@ import { getActiveStaysFromBoard } from '@/api/rooms'
 import { errorCode } from '@/api/http'
 import { ROLES } from '@/config/roles'
 import { useAuthStore } from '@/stores/auth'
+import { useKitchenSocket } from '@/composables/useKitchenSocket'
 
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
@@ -47,6 +48,14 @@ async function loadOrders() {
 onMounted(() => {
   if (!isKitchen.value) loadOrders()
 })
+
+// Recepción ve al instante cuando cocina avanza o entrega un pedido (cocina usa su propio canal)
+useKitchenSocket(
+  ({ orderId }) => {
+    if (orderId) loadOrders()
+  },
+  { enabled: !isKitchen.value },
+)
 
 function onCreated(order) {
   message.value = { type: 'ok', text: `Pedido ${order.id} cargado a la habitación ${order.roomNumber}.` }
@@ -88,14 +97,16 @@ async function cancel(order) {
     <KitchenBoard v-if="isKitchen" />
 
     <div v-else class="reception">
+      <p v-if="message.text" class="notice" :class="message.type === 'ok' ? 'notice-ok' : 'notice-error'" role="status">
+        {{ message.text }}
+      </p>
+
       <NewOrderPanel @created="onCreated" />
 
       <section class="recent">
-        <h2>Pedidos de las estancias activas</h2>
-        <p v-if="message.text" class="notice" :class="message.type === 'ok' ? 'notice-ok' : 'notice-error'" role="status">
-          {{ message.text }}
-        </p>
+        <h2>Pedidos de las estancias activas <span class="count">{{ orders.length }}</span></h2>
         <p v-if="!orders.length" class="empty-state">Todavía no hay pedidos.</p>
+        <div v-else class="recent-grid">
         <OrderCard v-for="order in orders" :key="order.id" :order="order">
           <button
             v-if="['PENDING', 'PREPARING'].includes(order.status)"
@@ -106,6 +117,7 @@ async function cancel(order) {
             Anular pedido
           </button>
         </OrderCard>
+        </div>
       </section>
     </div>
   </section>
@@ -113,25 +125,38 @@ async function cancel(order) {
 
 <style scoped>
 .reception {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
 }
 
 .recent {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 
 .recent h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 20px;
 }
 
-@media (max-width: 900px) {
-  .reception {
-    grid-template-columns: 1fr;
-  }
+.count {
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.recent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  align-items: start;
 }
 </style>

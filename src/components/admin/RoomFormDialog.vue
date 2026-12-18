@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import AppDialog from '@/components/AppDialog.vue'
-import { createRoom, updateRoom } from '@/api/admin'
+import { createRoom, getGarages, updateRoom } from '@/api/admin'
 import { errorCode } from '@/api/http'
 import { ROOM_STATUS } from '@/config/rooms'
 
@@ -22,6 +22,7 @@ const ERRORS = {
   room_not_found: 'La habitación ya no existe.',
   room_number_taken: 'Ya existe una habitación con ese número en esta sucursal.',
   garage_number_taken: 'Ese garaje ya está asignado a otra habitación de esta sucursal.',
+  invalid_garage: 'Ese garaje no está en el catálogo de la sucursal o está retirado. Regístralo en la pestaña Garajes.',
   invalid_request: 'Revisa los datos del formulario.',
   network_error: 'No hay conexión con el servidor.',
 }
@@ -30,6 +31,24 @@ const form = reactive({ number: '', garageNumber: '', roomTypeId: null })
 const fieldErrors = reactive({ number: '', garageNumber: '', roomTypeId: '' })
 const errorMessage = ref('')
 const saving = ref(false)
+const garages = ref([]) // catálogo de la sucursal
+const garagesLoaded = ref(false)
+
+// Garajes que se pueden elegir: los libres y activos, más el que ya tiene la habitación
+const garageOptions = computed(() =>
+  garages.value.filter((g) => (g.active && !g.roomId) || g.code === props.room?.garageNumber),
+)
+
+async function loadGarages() {
+  garagesLoaded.value = false
+  try {
+    garages.value = await getGarages(props.branch.id)
+  } catch {
+    garages.value = []
+  } finally {
+    garagesLoaded.value = true
+  }
+}
 
 const isEdit = computed(() => Boolean(props.room))
 // el backend no deja editar una habitación ocupada o reservada
@@ -52,6 +71,7 @@ watch(
     form.roomTypeId = props.room?.roomTypeId ?? props.roomTypes[0]?.id ?? null
     Object.assign(fieldErrors, { number: '', garageNumber: '', roomTypeId: '' })
     errorMessage.value = ''
+    loadGarages()
   },
 )
 
@@ -104,14 +124,32 @@ async function submit() {
         </div>
         <div class="field">
           <label for="room-garage">Garaje</label>
+          <select
+            v-if="garages.length || !garagesLoaded"
+            id="room-garage"
+            v-model="form.garageNumber"
+            class="input"
+            :disabled="locked || !garagesLoaded"
+            :aria-invalid="Boolean(fieldErrors.garageNumber)"
+          >
+            <option value="" disabled>{{ garagesLoaded ? 'Elige un garaje libre' : 'Cargando…' }}</option>
+            <option v-for="g in garageOptions" :key="g.id" :value="g.code">
+              {{ g.code }}{{ g.description ? `, ${g.description}` : '' }}
+            </option>
+          </select>
           <input
-            id="room-garage" :disabled="locked"
+            v-else
+            id="room-garage"
             v-model.trim="form.garageNumber"
             class="input"
             maxlength="10"
             autocomplete="off"
+            :disabled="locked"
             :aria-invalid="Boolean(fieldErrors.garageNumber)"
           />
+          <span v-if="garagesLoaded && garages.length && !garageOptions.length" class="hint">
+            No quedan garajes libres. Registra uno en la pestaña Garajes.
+          </span>
           <span v-if="fieldErrors.garageNumber" class="field-error">{{ fieldErrors.garageNumber }}</span>
         </div>
       </div>

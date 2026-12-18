@@ -1,11 +1,12 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import CloseCashDialog from './CloseCashDialog.vue'
 import { getCashShiftSummary, getCashShifts, reopenCashShift } from '@/api/cash'
 import { errorCode } from '@/api/http'
 import { formatQ } from '@/utils/money'
+import { formatMinutes } from '@/utils/time'
 
 const ERRORS = {
   cash_register_not_closed: 'Esa caja ya está abierta. La lista se actualizó.',
@@ -29,6 +30,54 @@ const reason = ref('')
 const reopenError = ref('')
 const saving = ref(false)
 const detail = ref(null) // caja con reaperturas para ver su historial
+const openShifts = ref([]) // todas las abiertas, para los recuadros de arriba
+
+// Una caja abierta más de un turno largo probablemente se olvidó cerrar
+const STALE_HOURS = 12
+
+function openMinutes(shift) {
+  return (Date.now() - new Date(shift.openedAt).getTime()) / 60_000
+}
+
+function isStale(shift) {
+  return shift.status === 'OPEN' && openMinutes(shift) > STALE_HOURS * 60
+}
+
+function openFor(shift) {
+  const minutes = openMinutes(shift)
+  return minutes >= 1440 ? `${Math.floor(minutes / 1440)} d ${Math.floor((minutes % 1440) / 60)} h` : formatMinutes(minutes)
+}
+
+const closedShown = computed(() => shifts.value.filter((s) => s.status === 'CLOSED'))
+const kpis = computed(() => ({
+  open: openShifts.value.length,
+  stale: openShifts.value.filter(isStale).length,
+  difference: closedShown.value.reduce((sum, s) => sum + Number(s.difference || 0), 0),
+  withDifference: closedShown.value.filter((s) => Number(s.difference) !== 0).length,
+}))
+
+// Filas de la tabla con un encabezado por día de apertura
+const rows = computed(() => {
+  const out = []
+  let lastDay = null
+  for (const shift of shifts.value) {
+    const day = new Date(shift.openedAt).toLocaleDateString('es-GT', { weekday: 'long', day: 'numeric', month: 'long' })
+    if (day !== lastDay) {
+      out.push({ day, key: `d-${day}` })
+      lastDay = day
+    }
+    out.push({ shift, key: shift.id })
+  }
+  return out
+})
+
+async function loadOpen() {
+  try {
+    openShifts.value = (await getCashShifts({ status: 'OPEN', page: 0, size: 50 })).content
+  } catch {
+    openShifts.value = []
+  }
+}
 
 async function load() {
   loading.value = true
@@ -43,7 +92,10 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadOpen()
+})
 watch(status, () => {
   page.value = 0
   load()
@@ -64,6 +116,7 @@ async function startClose(shift) {
 
 function onClosed(result) {
   closing.value = null
+  loadOpen()
   message.value = { type: 'ok', text: `Caja de ${result.cashierName} cerrada con diferencia de ${formatQ(result.difference)}.` }
   load()
 }
@@ -86,6 +139,7 @@ async function confirmReopen() {
     message.value = { type: 'ok', text: `Caja de ${result.cashierName} reabierta. El motivo quedó en la bitácora.` }
     reopening.value = null
     load()
+    loadOpen()
   } catch (e) {
     const code = errorCode(e)
     reopenError.value = ERRORS[code] ?? `No se pudo reabrir la caja (${code}).`
@@ -102,6 +156,28 @@ function formatDate(iso) {
 
 <template>
   <div class="manager-cash">
+    <div class="kpis">
+      <div class="kpi">
+        <span>Cajas abiertas</span>
+        <strong>{{ kpis.open }}</strong>
+      </div>
+      <div class="kpi" :class="{ danger: kpis.stale }">
+        <span>Abiertas más de {{ STALE_HOURS }} h</span>
+        <strong>{{ kpis.stale }}</strong>
+        <small v-if="kpis.stale">Probablemente se olvidó cerrarlas</small>
+      </div>
+      <div class="kpi">
+        <span>Cierres con diferencia</span>
+        <strong>{{ kpis.withDifference }} <small>de {{ closedShown.length }}</small></strong>
+        <small>en la lista</small>
+      </div>
+      <div class="kpi" :class="{ warn: kpis.difference > 0, danger: kpis.difference < 0 }">
+        <span>Diferencia acumulada</span>
+        <strong>{{ formatQ(kpis.difference) }}</strong>
+        <small>{{ kpis.difference < 0 ? 'faltante' : kpis.difference > 0 ? 'sobrante' : 'cuadre exacto' }}, en la lista</small>
+      </div>
+    </div>
+
     <div class="toolbar">
       <select v-model="status" class="input" aria-label="Filtrar por estado">
         <option value="">Abiertas y cerradas</option>
@@ -134,38 +210,46 @@ function formatDate(iso) {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="shift in shifts" :key="shift.id">
-            <td>{{ shift.cashierName }}</td>
-            <td>{{ shift.staffShift }}</td>
-            <td>{{ formatDate(shift.openedAt) }}</td>
-            <td>{{ formatDate(shift.closedAt) }}</td>
-            <td class="num">{{ shift.status === 'CLOSED' ? formatQ(shift.expectedCash) : '—' }}</td>
-            <td class="num">{{ shift.status === 'CLOSED' ? formatQ(shift.declaredCash) : '—' }}</td>
+          <template v-for="row in rows" :key="row.key">
+          <tr v-if="row.day" class="day-row">
+            <td colspan="9">{{ row.day }}</td>
+          </tr>
+          <tr v-else :class="{ stale: isStale(row.shift) }">
+            <td>
+              <strong class="who">{{ row.shift.cashierName }}</strong>
+              <small v-if="isStale(row.shift)" class="stale-note">Abierta hace {{ openFor(row.shift) }}</small>
+            </td>
+            <td>{{ row.shift.staffShift }}</td>
+            <td>{{ formatDate(row.shift.openedAt) }}</td>
+            <td>{{ formatDate(row.shift.closedAt) }}</td>
+            <td class="num">{{ row.shift.status === 'CLOSED' ? formatQ(row.shift.expectedCash) : '—' }}</td>
+            <td class="num">{{ row.shift.status === 'CLOSED' ? formatQ(row.shift.declaredCash) : '—' }}</td>
             <td
               class="num"
-              :class="{ short: shift.difference < 0, over: shift.difference > 0 }"
-              :title="shift.closingComment ?? undefined"
+              :class="{ short: row.shift.difference < 0, over: row.shift.difference > 0 }"
+              :title="row.shift.closingComment ?? undefined"
             >
-              {{ shift.status === 'CLOSED' ? formatQ(shift.difference) : '—' }}
-              <small v-if="shift.status === 'CLOSED' && shift.closingComment" class="comment">
-                {{ shift.closingComment }}
+              {{ row.shift.status === 'CLOSED' ? formatQ(row.shift.difference) : '—' }}
+              <small v-if="row.shift.status === 'CLOSED' && row.shift.closingComment" class="comment">
+                {{ row.shift.closingComment }}
               </small>
             </td>
             <td>
-              <span class="tag" :class="shift.status === 'OPEN' ? 'tag-ok' : ''">
-                {{ shift.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}
+              <span class="tag" :class="isStale(row.shift) ? 'tag-danger' : row.shift.status === 'OPEN' ? 'tag-ok' : ''">
+                {{ isStale(row.shift) ? 'Sin cerrar' : row.shift.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}
               </span>
-              <button v-if="shift.reopenings?.length" type="button" class="text-btn small" @click="detail = shift">
-                {{ shift.reopenings.length }} reapertura(s)
+              <button v-if="row.shift.reopenings?.length" type="button" class="text-btn small" @click="detail = row.shift">
+                {{ row.shift.reopenings.length }} reapertura(s)
               </button>
             </td>
             <td class="actions">
-              <button v-if="shift.status === 'OPEN'" type="button" class="text-btn" @click="startClose(shift)">
+              <button v-if="row.shift.status === 'OPEN'" type="button" class="text-btn" @click="startClose(row.shift)">
                 Cerrar
               </button>
-              <button v-else type="button" class="text-btn" @click="startReopen(shift)">Reabrir</button>
+              <button v-else type="button" class="text-btn" @click="startReopen(row.shift)">Reabrir</button>
             </td>
           </tr>
+          </template>
         </tbody>
       </table>
     </div>
@@ -221,6 +305,91 @@ function formatDate(iso) {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  --tone: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.kpi span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.kpi strong {
+  color: var(--tone);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi strong small {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kpi > small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.kpi.warn {
+  --tone: var(--alert);
+}
+
+.kpi.danger {
+  --tone: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+}
+
+.day-row td {
+  padding-top: 18px !important;
+  padding-bottom: 8px !important;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+tr.stale td {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+tr.stale td:first-child {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.who {
+  display: block;
+  font-weight: 600;
+}
+
+.stale-note {
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .table td {

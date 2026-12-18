@@ -12,6 +12,7 @@ import { downloadCsv } from '@/utils/csv'
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const number = (v) => Number(v).toLocaleString('es-GT')
 const percent = (v) => `${Number(v).toLocaleString('es-GT', { maximumFractionDigits: 1 })} %`
+const hours = (v) => `${Math.round(Number(v)).toLocaleString('es-GT')} h`
 const minutes = (v) => `${Number(v).toLocaleString('es-GT', { maximumFractionDigits: 1 })} min`
 
 // Cada reporte se arma con una o más tablas a partir de la respuesta del servidor
@@ -26,8 +27,8 @@ const REPORT_DEFS = {
         columns: [
           { key: 'branchName', label: 'Sucursal' },
           { key: 'roomType', label: 'Tipo' },
-          { key: 'soldHours', label: 'Horas vendidas', numeric: true, format: number },
-          { key: 'availableHours', label: 'Horas disponibles', numeric: true, format: number },
+          { key: 'soldHours', label: 'Horas vendidas', numeric: true, format: hours },
+          { key: 'availableHours', label: 'Horas disponibles', numeric: true, format: hours },
           { key: 'occupancyPercentage', label: 'Ocupación', numeric: true, format: percent },
         ],
       },
@@ -113,11 +114,39 @@ const tab = ref('occupancy')
 const report = ref(null)
 const rankings = ref(null)
 const loading = ref(false)
+const summary = ref(null) // totales del periodo para los recuadros de arriba
 const error = ref('')
 
 const def = computed(() => REPORT_DEFS[tab.value])
 const sections = computed(() => (report.value && def.value.sections ? def.value.sections(report.value) : []))
 const branchLabel = computed(() => branches.value.find((b) => b.id === filters.branchId)?.name ?? 'Todas las sucursales')
+
+const sum = (rows, key) => (rows ?? []).reduce((total, row) => total + Number(row[key] || 0), 0)
+
+// Ingresos, ocupación, estancias y ticket promedio del periodo y la sucursal elegidos
+async function loadSummary() {
+  const params = { branchId: filters.branchId, from: filters.from, to: filters.to }
+  try {
+    const [occupancy, revenue, rotation] = await Promise.all([
+      getReport('occupancy', params),
+      getReport('revenue', params),
+      getReport('rotation', params),
+    ])
+    const income = sum(revenue.byBranch, 'amount')
+    const sold = sum(occupancy.rows, 'soldHours')
+    const available = sum(occupancy.rows, 'availableHours')
+    const stays = sum(rotation.rows, 'stays')
+    summary.value = {
+      income,
+      occupancy: available ? (sold / available) * 100 : null,
+      sold,
+      stays,
+      ticket: stays ? income / stays : null,
+    }
+  } catch {
+    summary.value = null
+  }
+}
 
 async function load() {
   if (filters.from > filters.to) {
@@ -146,11 +175,22 @@ onMounted(async () => {
     // sin la lista se consulta igual para todas las sucursales
   }
   load()
+  loadSummary()
 })
 
-watch([tab, () => filters.branchId, () => filters.from, () => filters.to], () => {
+watch(tab, () => {
   report.value = null
   load()
+})
+
+watch([() => filters.branchId, () => filters.from, () => filters.to], () => {
+  report.value = null
+  if (filters.from > filters.to) {
+    error.value = 'La fecha inicial no puede ser posterior a la final.'
+    return
+  }
+  load()
+  loadSummary()
 })
 
 function exportCsv() {
@@ -211,6 +251,28 @@ function exportPdf() {
     <p class="print-only">{{ branchLabel }}, del {{ filters.from }} al {{ filters.to }}.</p>
 
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+
+    <section v-if="summary" class="kpis">
+      <div class="kpi main">
+        <span>Ingresos del periodo</span>
+        <strong>{{ formatQ(summary.income) }}</strong>
+        <small>{{ branchLabel }}</small>
+      </div>
+      <div class="kpi">
+        <span>Ocupación</span>
+        <strong>{{ summary.occupancy === null ? '—' : percent(summary.occupancy) }}</strong>
+        <small>{{ hours(summary.sold) }} vendidas</small>
+      </div>
+      <div class="kpi">
+        <span>Estancias</span>
+        <strong>{{ number(summary.stays) }}</strong>
+      </div>
+      <div class="kpi">
+        <span>Ticket promedio</span>
+        <strong>{{ summary.ticket === null ? '—' : formatQ(summary.ticket) }}</strong>
+        <small>por estancia</small>
+      </div>
+    </section>
 
     <!-- Clasificaciones del panel -->
     <section v-if="rankings" class="rankings">
@@ -367,6 +429,59 @@ function exportPdf() {
 
   .rankings {
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+.kpis {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.kpi span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.kpi strong {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.kpi.main {
+  border-color: color-mix(in srgb, var(--crimson) 50%, var(--line));
+  background: linear-gradient(150deg, var(--crimson-soft), var(--surface) 70%);
+}
+
+.kpi.main strong {
+  font-size: 34px;
+}
+
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media print {
+  .kpis {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 </style>

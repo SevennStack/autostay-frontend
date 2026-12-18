@@ -72,6 +72,7 @@ export async function getActiveStaysFromBoard(branchId) {
       roomId: r.id,
       roomNumber: r.number,
       roomType: r.roomType,
+      garageNumber: r.garageNumber,
       plate: r.stay.plate ?? null,
       anonymousCode: r.stay.plate ? null : 'Sin placa',
       stayShiftCode: r.stay.shiftCode,

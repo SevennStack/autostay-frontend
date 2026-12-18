@@ -59,3 +59,23 @@ export async function saveRates(rates) {
   const { data } = await http.put('/api/admin/rates', rates)
   return data
 }
+
+// Catálogo de garajes por sucursal (/api/admin/garages).
+// [{ id, branchId, code, description, active, roomId, roomNumber }]; roomId es null si está libre.
+export async function getGarages(branchId) {
+  if (useMocks) return []
+  const { data } = await http.get('/api/admin/garages', { params: { branchId } })
+  return data
+}
+
+// 409 garage_code_taken si el código ya existe en la sucursal
+export async function createGarage(garage) {
+  const { data } = await http.post('/api/admin/garages', garage)
+  return data
+}
+
+// { description, active }; 409 garage_in_use al retirar un garaje que usa una habitación activa
+export async function updateGarage(id, changes) {
+  const { data } = await http.patch(`/api/admin/garages/${id}`, changes)
+  return data
+}

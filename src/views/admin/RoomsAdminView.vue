@@ -6,6 +6,7 @@ import { errorCode } from '@/api/http'
 import AdminRoomsPanel from '@/components/admin/AdminRoomsPanel.vue'
 import RatesPanel from '@/components/admin/RatesPanel.vue'
 import BranchesPanel from '@/components/admin/BranchesPanel.vue'
+import GaragesPanel from '@/components/admin/GaragesPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,6 +19,7 @@ const notice = ref('')
 
 const TABS = [
   { id: 'habitaciones', label: 'Habitaciones' },
+  { id: 'garajes', label: 'Garajes' },
   { id: 'sucursales', label: 'Sucursales' },
   { id: 'tarifas', label: 'Tarifas' },
 ]
@@ -59,7 +61,7 @@ function viewRooms(selected) {
   <section class="admin">
     <header class="head">
       <h1>Sucursales y habitaciones</h1>
-      <select v-if="tab === 'habitaciones' && branches.length" v-model="branchId" class="input branch" aria-label="Sucursal">
+      <select v-if="['habitaciones', 'garajes'].includes(tab) && branches.length" v-model="branchId" class="input branch" aria-label="Sucursal">
         <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
       </select>
     </header>
@@ -82,6 +84,7 @@ function viewRooms(selected) {
 
     <template v-else>
       <AdminRoomsPanel v-if="tab === 'habitaciones' && branch" :branch="branch" :room-types="roomTypes" />
+      <GaragesPanel v-else-if="tab === 'garajes' && branch" :branch="branch" />
       <BranchesPanel v-else-if="tab === 'sucursales'" @view-rooms="viewRooms" @changed="loadCatalogs" />
       <RatesPanel v-else-if="tab === 'tarifas'" />
     </template>

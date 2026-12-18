@@ -50,6 +50,23 @@ const quoting = ref(false)
 const startedAt = ref(new Date())
 
 const availableRooms = computed(() => rooms.value.filter((room) => room.status === 'AVAILABLE'))
+const STATUS_LABEL = {
+  AVAILABLE: 'Libre',
+  OCCUPIED: 'Ocupada',
+  CLEANING: 'En limpieza',
+  MAINTENANCE: 'Mantenimiento',
+  RESERVED: 'Reservada',
+}
+// Toda la sucursal agrupada por tipo: solo las libres se pueden elegir, el resto da contexto
+const roomsByType = computed(() => {
+  const groups = new Map()
+  const sorted = [...rooms.value].sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }))
+  for (const room of sorted) {
+    if (!groups.has(room.roomType)) groups.set(room.roomType, [])
+    groups.get(room.roomType).push(room)
+  }
+  return [...groups.entries()]
+})
 const selectedRoom = computed(() => rooms.value.find((room) => room.id === form.roomId))
 const selectedShift = computed(() => shifts.value.find((shift) => shift.id === form.shiftId))
 const roomTypeId = computed(() => roomTypes.value.find((t) => t.name === selectedRoom.value?.roomType)?.id)
@@ -136,7 +153,18 @@ async function submit() {
       licensePlate: form.idMode === 'plate' ? form.plate.trim() : null,
       anonymousCode: form.idMode === 'anonymous' ? form.code.trim() : null,
     })
-    created.value = { ...result, anonymousCode: form.idMode === 'anonymous' ? form.code.trim() : null }
+    // se guarda una foto de lo elegido: la lista de libres se recarga y la selección cambia
+    created.value = {
+      ...result,
+      anonymousCode: form.idMode === 'anonymous' ? form.code.trim() : null,
+      plate: form.idMode === 'plate' ? form.plate.trim() : null,
+      roomNumber: selectedRoom.value?.number,
+      roomType: selectedRoom.value?.roomType,
+      garageNumber: selectedRoom.value?.garageNumber,
+      shiftName: selectedShift.value?.name,
+      shiftPrice: quote.value?.appliedShiftPrice ?? null,
+    }
+    loadRooms()
   } catch (error) {
     const code = errorCode(error)
     submitError.value = ERRORS[code] ?? `No se pudo registrar la entrada (${code}).`
@@ -149,8 +177,30 @@ async function submit() {
   }
 }
 
+const copied = ref(false)
+
+async function copyCode() {
+  try {
+    await navigator.clipboard.writeText(created.value.anonymousCode)
+    copied.value = true
+    setTimeout(() => (copied.value = false), 2000)
+  } catch {
+    // sin permiso de portapapeles: el código igual se ve en grande
+  }
+}
+
+function printTicket() {
+  window.print()
+}
+
+function startWith(roomId) {
+  newEntry()
+  form.roomId = roomId
+}
+
 function newEntry() {
   created.value = null
+  copied.value = false
   form.plate = ''
   form.code = ''
   loadRooms().then(() => {
@@ -165,27 +215,89 @@ function newEntry() {
     <p v-else-if="loadError" class="notice notice-error">{{ loadError }}</p>
 
     <!-- Entrada registrada -->
-    <section v-else-if="created" class="panel done">
-      <h2>Entrada registrada</h2>
-      <p>
-        Habitación <strong>{{ selectedRoom?.number }}</strong>, turno de {{ selectedShift?.name.toLowerCase() }}.
-        Entró a las <strong>{{ formatClock(created.checkInAt) }}</strong> y su turno vence a las
-        <strong>{{ formatClock(created.scheduledEndAt) }}</strong>.
-      </p>
-      <p v-if="created.anonymousCode">
-        Código del cliente: <strong class="code">{{ created.anonymousCode }}</strong>. Que lo guarde para sus próximas
-        visitas.
-      </p>
-      <p v-if="Number(created.surchargePercentage) > 0" class="muted">
-        Se aplicó el recargo del día de {{ Number(created.surchargePercentage) }} %.
-      </p>
-      <div class="done-actions">
-        <button type="button" class="btn btn-secondary" @click="router.push({ name: 'habitaciones' })">
-          Ir al tablero
-        </button>
-        <button type="button" class="btn btn-primary" @click="newEntry">Registrar otra entrada</button>
-      </div>
-    </section>
+    <div v-else-if="created" class="done-layout">
+      <section class="panel ticket print-area" aria-live="polite">
+        <header class="ticket-head">
+          <span class="check" aria-hidden="true">✓</span>
+          <div>
+            <h2>Entrada registrada</h2>
+            <p class="muted">Estancia {{ created.stayId }}, {{ formatClock(created.checkInAt) }}</p>
+          </div>
+        </header>
+
+        <div class="ticket-room">
+          <div>
+            <span class="label">Habitación</span>
+            <strong class="big">{{ created.roomNumber }}</strong>
+            <span class="muted">{{ created.roomType }}</span>
+          </div>
+          <div class="garage">
+            <span class="label">El cliente entra por el garaje</span>
+            <strong class="big">{{ created.garageNumber }}</strong>
+          </div>
+        </div>
+
+        <div class="timeline">
+          <div class="times">
+            <span><small>Entrada</small>{{ formatClock(created.checkInAt) }}</span>
+            <span class="shift">Turno de {{ created.shiftName?.toLowerCase() }}</span>
+            <span class="end"><small>Vence</small>{{ formatClock(created.scheduledEndAt) }}</span>
+          </div>
+          <div class="track" aria-hidden="true"><span></span></div>
+          <p class="muted small">Al vencer hay unos minutos de tolerancia; después se cobra tiempo extra por fracciones.</p>
+        </div>
+
+        <div class="client">
+          <template v-if="created.anonymousCode">
+            <span class="label">Código del cliente</span>
+            <strong class="code-big">{{ created.anonymousCode }}</strong>
+            <span class="muted small">Que lo guarde: con él suma visitas para el descuento de cliente frecuente.</span>
+          </template>
+          <template v-else>
+            <span class="label">Placa</span>
+            <strong class="code-big">{{ created.plate }}</strong>
+          </template>
+        </div>
+
+        <p v-if="created.shiftPrice" class="price">
+          <span>Turno</span>
+          <strong>{{ formatQ(created.shiftPrice) }}</strong>
+          <small>se cobra al salir{{ Number(created.surchargePercentage) > 0 ? `, incluye recargo del ${Number(created.surchargePercentage)} %` : '' }}</small>
+        </p>
+
+        <div class="ticket-actions no-print">
+          <button v-if="created.anonymousCode" type="button" class="btn btn-secondary" @click="copyCode">
+            {{ copied ? 'Código copiado' : 'Copiar código' }}
+          </button>
+          <button type="button" class="btn btn-secondary" @click="printTicket">Imprimir ficha</button>
+        </div>
+      </section>
+
+      <aside class="next no-print">
+        <section class="panel">
+          <h3>Lo siguiente</h3>
+          <button type="button" class="btn btn-primary btn-block" @click="newEntry">Registrar otra entrada</button>
+          <button type="button" class="btn btn-secondary btn-block" @click="router.push({ name: 'pedidos', query: { estancia: created.stayId } })">
+            Cargar un pedido a la {{ created.roomNumber }}
+          </button>
+          <button type="button" class="btn btn-secondary btn-block" @click="router.push({ name: 'habitaciones' })">
+            Ver en el tablero
+          </button>
+        </section>
+
+        <section class="panel">
+          <h3>Libres ahora <span class="count">{{ availableRooms.length }}</span></h3>
+          <p v-if="!availableRooms.length" class="muted small">No quedan habitaciones libres.</p>
+          <div v-else class="free">
+            <button v-for="room in availableRooms" :key="room.id" type="button" class="free-room" @click="startWith(room.id)">
+              <strong>{{ room.number }}</strong>
+              <small>{{ room.roomType }}</small>
+            </button>
+          </div>
+          <p v-if="availableRooms.length" class="muted small">Toca una para registrar la siguiente entrada.</p>
+        </section>
+      </aside>
+    </div>
 
     <p v-else-if="!availableRooms.length" class="empty">
       No hay habitaciones libres en este momento. Revisa el tablero para ver cuándo se liberan.
@@ -193,15 +305,31 @@ function newEntry() {
 
     <form v-else class="layout" novalidate @submit.prevent="submit">
       <section class="panel form">
-        <div class="field">
-          <label for="checkin-room">Habitación libre</label>
-          <select id="checkin-room" v-model="form.roomId" class="input">
-            <option v-for="room in availableRooms" :key="room.id" :value="room.id">
-              {{ room.number }}, {{ room.roomType }} (garaje {{ room.garageNumber }})
-            </option>
-          </select>
-        </div>
+        <fieldset class="field">
+          <legend>Habitación <span class="count">{{ availableRooms.length }} libres de {{ rooms.length }}</span></legend>
+          <p class="legend-row">
+            <span v-for="(label, key) in STATUS_LABEL" :key="key" :class="['st', key]">{{ label }}</span>
+          </p>
+          <div v-for="[type, list] in roomsByType" :key="type" class="room-group">
+            <span class="group-name">{{ type }}</span>
+            <div class="room-grid">
+              <label
+                v-for="room in list"
+                :key="room.id"
+                class="room-pick"
+                :class="[room.status, { active: form.roomId === room.id }]"
+                :title="room.status === 'AVAILABLE' ? '' : STATUS_LABEL[room.status] ?? room.status"
+              >
+                <input v-model="form.roomId" type="radio" :value="room.id" :disabled="room.status !== 'AVAILABLE'" />
+                <strong>{{ room.number }}</strong>
+                <small>{{ room.status === 'AVAILABLE' ? `Garaje ${room.garageNumber}` : STATUS_LABEL[room.status] ?? room.status }}</small>
+              </label>
+            </div>
+          </div>
+        </fieldset>
 
+        <div class="form-cols">
+        <div class="col">
         <fieldset class="field">
           <legend>Identificación del cliente</legend>
           <div class="segmented">
@@ -249,7 +377,8 @@ function newEntry() {
           <span v-else class="hint">Si el cliente ya tiene código, escríbelo para que cuenten sus visitas.</span>
         </div>
 
-        <fieldset class="field">
+        </div>
+        <fieldset class="field col">
           <legend>Turno</legend>
           <div class="segmented">
             <label v-for="shift in shifts" :key="shift.id" :class="{ active: form.shiftId === shift.id }">
@@ -259,6 +388,7 @@ function newEntry() {
             </label>
           </div>
         </fieldset>
+        </div>
       </section>
 
       <aside class="panel summary">
@@ -438,8 +568,77 @@ dd {
 
 .total {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
+  gap: 4px 12px;
+}
+
+legend .count {
+  margin-left: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.room-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.room-group + .room-group {
+  margin-top: 10px;
+}
+
+.group-name {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.room-pick {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--estado-libre);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.room-pick strong {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.room-pick small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.room-pick.active {
+  border-color: var(--crimson);
+  background: var(--crimson-soft);
+}
+
+.room-pick:focus-within {
+  box-shadow: 0 0 0 4px var(--crimson-ring);
+}
+
+.room-pick input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .total strong {
@@ -504,9 +703,319 @@ dd {
   color: var(--ink-2);
 }
 
+.done-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  border-top: 4px solid var(--ok);
+}
+
+.ticket-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ticket-head h2 {
+  font-size: 22px;
+}
+
+.ticket-head p,
+.ticket p {
+  margin: 0;
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(79, 209, 139, 0.15);
+  color: var(--ok);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.ticket-room {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.ticket-room > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.garage {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
+.label {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.big {
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.timeline .times {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.timeline .end {
+  text-align: right;
+}
+
+.timeline .shift {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.track {
+  height: 8px;
+  margin: 10px 0 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.track span {
+  display: block;
+  width: 3%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--passion);
+}
+
+.client {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.code-big {
+  font-size: 32px;
+  letter-spacing: 0.08em;
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.price strong {
+  font-size: 24px;
+}
+
+.price small {
+  color: var(--ink-2);
+}
+
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.next .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+}
+
+.next h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.next .count {
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.free {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+}
+
+.free-room {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--estado-libre);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.free-room:hover,
+.free-room:focus-visible {
+  border-color: var(--estado-libre);
+  outline: none;
+}
+
+.free-room strong {
+  font-size: 18px;
+}
+
+.free-room small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.st::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--estado-libre);
+}
+
+.st.OCCUPIED::before {
+  background: var(--estado-ocupada);
+}
+
+.st.CLEANING::before {
+  background: var(--estado-limpieza);
+}
+
+.st.MAINTENANCE::before {
+  background: var(--estado-mantenimiento);
+}
+
+.st.RESERVED::before {
+  background: var(--estado-reservada);
+}
+
+.room-pick.OCCUPIED {
+  border-left-color: var(--estado-ocupada);
+}
+
+.room-pick.CLEANING {
+  border-left-color: var(--estado-limpieza);
+}
+
+.room-pick.MAINTENANCE {
+  border-left-color: var(--estado-mantenimiento);
+}
+
+.room-pick.RESERVED {
+  border-left-color: var(--estado-reservada);
+}
+
+.room-pick:not(.AVAILABLE) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.room-pick.AVAILABLE:hover {
+  border-color: var(--crimson);
+}
+
+.room-pick.active {
+  border-left-color: var(--crimson);
+}
+
+.form-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.form-cols .col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.summary {
+  position: sticky;
+  top: 90px;
+}
+
+@media (max-width: 900px) {
+  .done-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .layout {
     grid-template-columns: 1fr;
+  }
+
+  .form-cols {
+    grid-template-columns: 1fr;
+  }
+
+  .summary {
+    position: static;
   }
 
   .summary {
