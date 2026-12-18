@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import AppDialog from '@/components/AppDialog.vue'
 import { createSetting, updateSetting } from '@/api/settings'
 import { errorCode } from '@/api/http'
@@ -30,6 +30,25 @@ const saving = ref(false)
 const isEdit = computed(() => Boolean(props.rule))
 const isSystem = computed(() => Boolean(props.rule?.system))
 
+// El grupo se elige de la lista o se crea uno nuevo; form.group siempre guarda el nombre final
+const NEW_GROUP = '__new_group__'
+const creatingGroup = ref(false)
+const newGroupInput = ref(null)
+
+const groupOptions = computed(() => {
+  const current = props.rule?.group
+  return current && !props.groups.includes(current) ? [...props.groups, current] : props.groups
+})
+
+const groupSelect = computed({
+  get: () => (creatingGroup.value ? NEW_GROUP : form.group),
+  set: (value) => {
+    creatingGroup.value = value === NEW_GROUP
+    form.group = creatingGroup.value ? '' : value
+    if (creatingGroup.value) nextTick(() => newGroupInput.value?.focus())
+  },
+})
+
 watch(
   () => props.open,
   (open) => {
@@ -37,7 +56,8 @@ watch(
     form.key = props.rule?.key ?? ''
     form.name = props.rule?.name ?? ''
     form.description = props.rule?.description ?? ''
-    form.group = props.rule?.group ?? props.groups[0] ?? ''
+    form.group = props.rule?.group ?? ''
+    creatingGroup.value = !props.rule && props.groups.length === 0
     form.unit = props.rule?.unit ?? ''
     form.min = props.rule?.min ?? 0
     form.max = props.rule?.max ?? 100
@@ -53,7 +73,8 @@ function validate() {
     return 'La clave usa solo minúsculas, números y guion bajo, empieza con letra y tiene de 3 a 100 caracteres.'
   }
   if (!form.name.trim() || form.name.trim().length > 100) return 'El nombre es obligatorio y tiene como máximo 100 caracteres.'
-  if (!form.group.trim() || form.group.trim().length > 60) return 'El grupo es obligatorio y tiene como máximo 60 caracteres.'
+  if (!form.group.trim()) return 'Selecciona un grupo o crea uno nuevo.'
+  if (form.group.trim().length > 60) return 'El grupo tiene como máximo 60 caracteres.'
   if (!form.unit.trim() || form.unit.trim().length > 20) return 'La unidad es obligatoria y tiene como máximo 20 caracteres.'
   if (form.description.trim().length > 255) return 'La descripción tiene como máximo 255 caracteres.'
   if (!isBound(form.min) || !isBound(form.max) || Number(form.min) > Number(form.max)) {
@@ -128,10 +149,20 @@ async function submit() {
       <div class="form-grid">
         <div class="field">
           <label for="rule-group">Grupo</label>
-          <input id="rule-group" v-model="form.group" class="input" maxlength="60" list="rule-groups" :disabled="isSystem" />
-          <datalist id="rule-groups">
-            <option v-for="g in groups" :key="g" :value="g" />
-          </datalist>
+          <select id="rule-group" v-model="groupSelect" class="input" :disabled="isSystem">
+            <option value="" disabled>Selecciona un grupo</option>
+            <option v-for="g in groupOptions" :key="g" :value="g">{{ g }}</option>
+            <option v-if="!isSystem" :value="NEW_GROUP">+ Crear grupo nuevo…</option>
+          </select>
+          <input
+            v-if="creatingGroup"
+            ref="newGroupInput"
+            v-model="form.group"
+            class="input"
+            maxlength="60"
+            placeholder="Nombre del grupo nuevo"
+            aria-label="Nombre del grupo nuevo"
+          />
         </div>
         <div class="field">
           <label for="rule-unit">Unidad</label>
