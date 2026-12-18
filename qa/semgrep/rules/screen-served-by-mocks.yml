@@ -1,0 +1,18 @@
+rules:
+  - id: autostay.screen-served-by-mocks
+    languages: [javascript]
+    severity: INFO
+    message: >-
+      `$FLAG = false`: este modulo sirve datos simulados aunque VITE_USE_MOCKS sea false. La pantalla parece
+      funcionar pero no toca el backend: una bitacora o un reporte inventados pueden tomarse por reales (RN-08,
+      criterio 5 de EA-05). Mantener la lista de modulos simulados visible en el informe y retirar la bandera al
+      conectar el endpoint.
+    metadata:
+      category: security
+      cwe: "CWE-1059: Incomplete Documentation"
+      owasp: "A04:2021 - Insecure Design"
+    patterns:
+      - pattern: export const $FLAG = false
+      - metavariable-regex:
+          metavariable: $FLAG
+          regex: '^[A-Z_]+_CONNECTED$'

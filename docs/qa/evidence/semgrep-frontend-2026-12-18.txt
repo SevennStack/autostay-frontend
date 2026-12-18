@@ -1,0 +1,87 @@
+                   
+                   
+┌─────────────────┐
+│ 8 Code Findings │
+└─────────────────┘
+                    
+    src/api/audit.js
+     ❱ qa.semgrep.rules.autostay.screen-served-by-mocks
+          ❰❰ Blocking ❱❱
+          `AUDIT_CONNECTED = false`: este modulo sirve datos simulados aunque VITE_USE_MOCKS sea false. La  
+          pantalla parece funcionar pero no toca el backend: una bitacora o un reporte inventados pueden    
+          tomarse por reales (RN-08, criterio 5 de EA-05). Mantener la lista de modulos simulados visible en
+          el informe y retirar la bandera al conectar el endpoint.                                          
+                                                                                                            
+            7┆ export const AUDIT_CONNECTED = false
+                       
+    src/api/checkout.js
+     ❱ qa.semgrep.rules.autostay.screen-served-by-mocks
+          ❰❰ Blocking ❱❱
+          `CHECKOUT_PREVIEW_CONNECTED = false`: este modulo sirve datos simulados aunque VITE_USE_MOCKS sea
+          false. La pantalla parece funcionar pero no toca el backend: una bitacora o un reporte inventados
+          pueden tomarse por reales (RN-08, criterio 5 de EA-05). Mantener la lista de modulos simulados   
+          visible en el informe y retirar la bandera al conectar el endpoint.                              
+                                                                                                           
+           16┆ export const CHECKOUT_PREVIEW_CONNECTED = false
+                   
+    src/api/http.js
+     ❱ qa.semgrep.rules.autostay.token-getter-exported
+          ❰❰ Blocking ❱❱
+          `getToken()` expone el token bearer a cualquier modulo (y a cualquier script que importe el modulo).
+          Hoy solo lo usa el canal en tiempo real; no agregar nuevos consumidores y preferir que http.js      
+          adjunte la cabecera (H-07 de EA-05).                                                                
+                                                                                                              
+           20┆ export function getToken() {
+           21┆   return token
+           22┆ }
+                      
+    src/api/reports.js
+     ❱ qa.semgrep.rules.autostay.screen-served-by-mocks
+          ❰❰ Blocking ❱❱
+          `REPORTS_CONNECTED = false`: este modulo sirve datos simulados aunque VITE_USE_MOCKS sea false. La
+          pantalla parece funcionar pero no toca el backend: una bitacora o un reporte inventados pueden    
+          tomarse por reales (RN-08, criterio 5 de EA-05). Mantener la lista de modulos simulados visible en
+          el informe y retirar la bandera al conectar el endpoint.                                          
+                                                                                                            
+            6┆ export const REPORTS_CONNECTED = false
+                           
+    src/api/reservations.js
+     ❱ qa.semgrep.rules.autostay.screen-served-by-mocks
+          ❰❰ Blocking ❱❱
+          `RESERVATION_QUOTE_CONNECTED = false`: este modulo sirve datos simulados aunque VITE_USE_MOCKS sea
+          false. La pantalla parece funcionar pero no toca el backend: una bitacora o un reporte inventados 
+          pueden tomarse por reales (RN-08, criterio 5 de EA-05). Mantener la lista de modulos simulados    
+          visible en el informe y retirar la bandera al conectar el endpoint.                               
+                                                                                                            
+           17┆ export const RESERVATION_QUOTE_CONNECTED = false
+                       
+    src/api/settings.js
+     ❱ qa.semgrep.rules.autostay.screen-served-by-mocks
+          ❰❰ Blocking ❱❱
+          `SETTINGS_CONNECTED = false`: este modulo sirve datos simulados aunque VITE_USE_MOCKS sea false. La
+          pantalla parece funcionar pero no toca el backend: una bitacora o un reporte inventados pueden     
+          tomarse por reales (RN-08, criterio 5 de EA-05). Mantener la lista de modulos simulados visible en 
+          el informe y retirar la bandera al conectar el endpoint.                                           
+                                                                                                             
+            7┆ export const SETTINGS_CONNECTED = false
+                      
+    src/stores/auth.js
+    ❯❱ qa.semgrep.rules.autostay.web-storage-write
+          ❰❰ Blocking ❱❱
+          Escritura en Web Storage. Cualquier script de la pagina (p. ej. por XSS) puede leer este contenido.
+          Si es el token de sesion, el backend (docs/identity-security.md) indica mantenerlo en memoria.     
+          Hallazgo H-07 de EA-05; si es deliberado, justificar con nosemgrep.                                
+                                                                                                             
+           19┆ if (value) sessionStorage.setItem(TOKEN_KEY, value)
+                    
+    src/utils/csv.js
+    ❯❱ qa.semgrep.rules.autostay.csv-download-without-formula-guard
+          ❰❰ Blocking ❱❱
+          Descarga de un CSV construido con datos del servidor. Excel y LibreOffice interpretan como formula 
+          una celda que empieza por = + - @ (tabulador o retorno de carro): un nombre de sucursal, producto o
+          camarera como `=HYPERLINK(...)` se ejecuta al abrir el archivo (inyeccion de formulas, CWE-1236).  
+          Antes de escribir cada celda hay que neutralizarla (anteponer una comilla simple o un espacio). Si 
+          el exportador ya lo hace, justificarlo con `// nosemgrep: autostay.csv-download-without-formula-   
+          guard -- motivo`.                                                                                  
+                                                                                                             
+           10┆ const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })

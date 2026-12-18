@@ -1,0 +1,15 @@
+rules:
+  - id: autostay.web-storage-write
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      Escritura en Web Storage. Cualquier script de la pagina (p. ej. por XSS) puede leer este
+      contenido. Si es el token de sesion, el backend (docs/identity-security.md) indica
+      mantenerlo en memoria. Hallazgo H-07 de EA-05; si es deliberado, justificar con nosemgrep.
+    metadata:
+      category: security
+      cwe: "CWE-922: Insecure Storage of Sensitive Information"
+      owasp: "A02:2021 - Cryptographic Failures"
+    pattern-either:
+      - pattern: sessionStorage.setItem(...)
+      - pattern: localStorage.setItem(...)
