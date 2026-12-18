@@ -34,7 +34,8 @@ function formatDateTime(iso) {
       </div>
       <div>
         <dt>Estancia</dt>
-        <dd>{{ formatDateTime(receipt.checkInAt) }} a {{ formatDateTime(receipt.calculatedAt) }}</dd>
+        <dd v-if="receipt.checkInAt">{{ formatDateTime(receipt.checkInAt) }} a {{ formatDateTime(receipt.calculatedAt) }}</dd>
+        <dd v-else>Salida {{ formatDateTime(receipt.calculatedAt) }}</dd>
       </div>
       <div>
         <dt>Atendió</dt>

@@ -103,7 +103,7 @@ export async function getCheckoutPreview(stayId) {
 
 // CASH, CARD, TRANSFER (payment_method). El backend todavía no los publica; son los mismos
 // códigos sembrados, que es lo que pide POST /api/payments/charges/{id}
-export const PAYMENT_METHODS_CONNECTED = false
+export const PAYMENT_METHODS_CONNECTED = true
 
 export async function getPaymentMethods() {
   if (useMocks || !PAYMENT_METHODS_CONNECTED) return mock.getPaymentMethods()

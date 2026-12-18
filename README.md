@@ -56,23 +56,23 @@ cada pantalla están en `docs/`.
 | Pantalla | Roles | Servicio | Estado | Contrato |
 |---|---|---|---|---|
 | Login y sesión | Todos | `auth.js` | Conectada | — |
-| Cambiar contraseña | Todos | `auth.js` (`PASSWORD_CONNECTED`) | Simulada | `contrato-api-contrasena.md` |
+| Cambiar contraseña | Todos | `auth.js` | Conectada | `contrato-api-contrasena.md` |
 | Habitaciones (tablero) | Recepcionista, Gerente | `rooms.js` | Conectada | `contrato-api-habitaciones.md` |
-| Entrada | Recepcionista | `stays.js` | Conectada (turnos simulados: `SHIFTS_CONNECTED`) | `contrato-api-entradas.md` |
+| Entrada | Recepcionista | `stays.js` | Conectada | `contrato-api-entradas.md` |
 | Salida, cobro y comprobante | Recepcionista | `checkout.js` | Conectada (desglose previo estimado: `CHECKOUT_PREVIEW_CONNECTED`) | `contrato-api-salida-cobro.md` |
-| Cobros (historial, reimpresión y anulación) | Recepcionista, Gerente | `charges.js` (`CHARGES_CONNECTED`) | Simulada (la anulación ya existe en el backend) | `contrato-api-cobros.md` |
+| Cobros (historial, reimpresión y anulación) | Recepcionista, Gerente | `charges.js` | Conectada | `contrato-api-cobros.md` |
 | Caja | Recepcionista, Gerente | `cash.js` | Conectada | `contrato-api-caja.md` |
 | Reservas | Recepcionista | `reservations.js` | Conectada (anticipo previo estimado: `RESERVATION_QUOTE_CONNECTED`) | `contrato-api-reservas.md` |
 | Pedidos y cocina | Recepcionista, Cocina | `orders.js` | Conectada | `contrato-api-pedidos.md` |
-| Limpieza (supervisión) | Gerente | `housekeeping.js` (`HOUSEKEEPING_CONNECTED`) | Simulada | `contrato-api-limpieza.md` |
-| Mis tareas y fallas | Camarera | `housekeeping.js` (`HOUSEKEEPING_CONNECTED`) | Simulada | `contrato-api-limpieza.md` |
+| Limpieza (supervisión) | Gerente | `housekeeping.js` | Conectada | `contrato-api-limpieza.md` |
+| Mis tareas y fallas | Camarera | `housekeeping.js` | Conectada | `contrato-api-limpieza.md` |
 | Reportes | Gerente | `reports.js` (`REPORTS_CONNECTED`) | Simulada | `contrato-api-reportes.md` |
 | Bitácora | Gerente | `audit.js` (`AUDIT_CONNECTED`) | Simulada | `contrato-api-bitacora.md` |
 | Sucursales, habitaciones y tarifas | Administrador | `admin.js`, `branches.js` | Conectada | `contrato-api-admin-habitaciones.md` |
 | Usuarios | Administrador | `users.js` | Conectada | — |
 | Productos | Administrador | `products.js` | Conectada | `contrato-api-pedidos.md` |
 | Reglas de operación | Administrador | `settings.js` (`SETTINGS_CONNECTED`) | Simulada | `contrato-api-reglas.md` |
-| Inventario | Administrador | `inventory.js` | Conectada (ajustes simulados: `ADJUSTMENTS_CONNECTED`) | `contrato-api-inventario.md` |
+| Inventario | Administrador | `inventory.js` | Conectada | `contrato-api-inventario.md` |
 
 Los datos simulados de salida, caja, reservas, pedidos e inventario comparten estado
 (`src/api/mocks/operation.js`): un pedido entregado aparece en el cobro, un cobro en efectivo

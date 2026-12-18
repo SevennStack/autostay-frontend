@@ -13,7 +13,8 @@ const overtimeDetail = computed(() => {
   const c = props.charge
   if (!c.overtimeMinutes) return 'Salió dentro del turno.'
   if (!c.overtimeIntervals) return `${formatMinutes(c.overtimeMinutes)} fuera del turno, dentro de la tolerancia de ${c.graceMinutes} min.`
-  return `${formatMinutes(c.overtimeMinutes)} fuera del turno: ${c.overtimeIntervals} fracciones de ${c.intervalMinutes} min a ${formatQ(c.overtimeHourlyRate)} la hora.`
+  const rate = c.overtimeHourlyRate ? ` a ${formatQ(c.overtimeHourlyRate)} la hora` : ''
+  return `${formatMinutes(c.overtimeMinutes)} fuera del turno: ${c.overtimeIntervals} fracciones de ${c.intervalMinutes} min${rate}.`
 })
 </script>
 

@@ -6,7 +6,7 @@ const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 // El backend todavía no publica el catálogo de turnos para recepción (solo existe dentro de
 // /api/admin/rates, exclusivo del administrador). Mientras tanto se usa el mismo catálogo
 // sembrado en stay_shift (V10). Contrato en docs/contrato-api-entradas.md
-export const SHIFTS_CONNECTED = false
+export const SHIFTS_CONNECTED = true
 
 // Turnos que compra el cliente: 3H, 6H, 12H (duración fija) y NIGHT (horario fijo)
 export async function getStayShifts() {

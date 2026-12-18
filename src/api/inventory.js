@@ -5,7 +5,7 @@ import * as mock from './mocks/inventory'
 // físico (ADJUSTMENT): mientras ADJUSTMENTS_CONNECTED sea false la pantalla no lo ofrece.
 // Contrato en docs/contrato-api-inventario.md
 export const INVENTORY_CONNECTED = true
-export const ADJUSTMENTS_CONNECTED = false
+export const ADJUSTMENTS_CONNECTED = true
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 // El backend responde lowStock; las pantallas usan belowMinimum

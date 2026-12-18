@@ -22,7 +22,7 @@ export async function logout() {
 
 // El backend todavía no publica el cambio de contraseña propio. Mientras
 // PASSWORD_CONNECTED sea false se simula la respuesta. Contrato en docs/contrato-api-contrasena.md
-export const PASSWORD_CONNECTED = false
+export const PASSWORD_CONNECTED = true
 
 /**
  * Cambia la contraseña del usuario autenticado. 204 sin cuerpo.
