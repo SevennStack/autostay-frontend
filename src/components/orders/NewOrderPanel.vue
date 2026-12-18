@@ -1,14 +1,21 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { getActiveStays } from '@/api/checkout'
+import { getActiveStaysFromBoard } from '@/api/rooms'
 import { getMenu } from '@/api/products'
 import { createOrder } from '@/api/orders'
 import { errorCode } from '@/api/http'
 import { formatQ } from '@/utils/money'
 
+const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
+const MAX_PER_PRODUCT = 20
+
 const ERRORS = {
   stay_not_active: 'Esa estancia ya se cerró: los pedidos solo se cargan a estancias activas.',
   insufficient_stock: 'No hay existencias suficientes de algún producto. Ajusta las cantidades.',
+  inventory_not_found: 'Algún producto no está en el inventario de esta sucursal. Avisa al administrador.',
+  product_inactive: 'Algún producto ya no está en la carta. La lista se actualizó.',
+  product_not_found: 'Algún producto ya no existe. La lista se actualizó.',
   network_error: 'No hay conexión con el servidor.',
 }
 
@@ -43,7 +50,8 @@ const subtotal = computed(() => lines.value.reduce((sum, line) => sum + line.sub
 async function load() {
   loading.value = true
   try {
-    const [stayList, products] = await Promise.all([getActiveStays(), getMenu()])
+    // con el backend real las estancias salen del tablero; en datos de ejemplo, de la simulación
+    const [stayList, products] = await Promise.all([useMocks ? getActiveStays() : getActiveStaysFromBoard(), getMenu()])
     stays.value = stayList
     menu.value = products
     if (!stays.value.some((s) => s.id === stayId.value)) stayId.value = stays.value[0]?.id ?? null
@@ -58,7 +66,12 @@ onMounted(load)
 
 function add(product, delta) {
   const next = (cart[product.id] ?? 0) + delta
-  cart[product.id] = Math.max(0, Math.min(next, product.stock))
+  cart[product.id] = Math.max(0, Math.min(next, limit(product)))
+}
+
+// la carta real no trae existencias: el servidor rechaza con insufficient_stock si no alcanza
+function limit(product) {
+  return product.stock ?? MAX_PER_PRODUCT
 }
 
 async function submit() {
@@ -66,6 +79,7 @@ async function submit() {
   saving.value = true
   try {
     const order = await createOrder({
+      roomNumber: stays.value.find((s) => s.id === stayId.value)?.roomNumber,
       stayId: stayId.value,
       origin: origin.value,
       items: lines.value.map((line) => ({ productId: line.id, quantity: line.quantity })),
@@ -118,7 +132,7 @@ async function submit() {
               {{ product.name }}
               <small>
                 {{ formatQ(product.price) }}<template v-if="product.requiresKitchen">, cocina</template>
-                <template v-if="product.stock <= 5">, quedan {{ product.stock }}</template>
+                <template v-if="product.stock !== null && product.stock <= 5">, quedan {{ product.stock }}</template>
               </small>
             </span>
             <span class="qty">
@@ -127,7 +141,7 @@ async function submit() {
               <button
                 type="button"
                 :aria-label="`Agregar ${product.name}`"
-                :disabled="(cart[product.id] ?? 0) >= product.stock"
+                :disabled="(cart[product.id] ?? 0) >= limit(product)"
                 @click="add(product, 1)"
               >
                 +

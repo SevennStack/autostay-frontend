@@ -6,6 +6,7 @@ import { errorCode } from '@/api/http'
 
 const ERRORS = {
   product_name_taken: 'Ya existe un producto con ese nombre.',
+  product_category_not_found: 'Esa categoría ya no existe.',
   invalid_request: 'Revisa el nombre, la categoría y el precio.',
   network_error: 'No hay conexión con el servidor.',
 }

@@ -46,7 +46,7 @@ export function createOrder({ stayId, origin, items }) {
   return delay(view(order))
 }
 
-const NEXT = { PENDING: ['PREPARING', 'DELIVERED'], PREPARING: ['DELIVERED'] }
+const NEXT = { PENDING: ['PREPARING'], PREPARING: ['DELIVERED'] }
 
 export function updateOrderStatus(id, status) {
   const order = db.orders.find((o) => o.id === Number(id))

@@ -63,14 +63,14 @@ cada pantalla están en `docs/`.
 | Cobros (historial, reimpresión y anulación) | Recepcionista, Gerente | `charges.js` (`CHARGES_CONNECTED`) | Simulada (la anulación ya existe en el backend) | `contrato-api-cobros.md` |
 | Caja | Recepcionista, Gerente | `cash.js` | Conectada | `contrato-api-caja.md` |
 | Reservas | Recepcionista | `reservations.js` | Conectada (anticipo previo estimado: `RESERVATION_QUOTE_CONNECTED`) | `contrato-api-reservas.md` |
-| Pedidos y cocina | Recepcionista, Cocina | `orders.js` (`ORDERS_CONNECTED`) | Simulada | `contrato-api-pedidos.md` |
+| Pedidos y cocina | Recepcionista, Cocina | `orders.js` | Conectada | `contrato-api-pedidos.md` |
 | Limpieza (supervisión) | Gerente | `housekeeping.js` (`HOUSEKEEPING_CONNECTED`) | Simulada | `contrato-api-limpieza.md` |
 | Mis tareas y fallas | Camarera | `housekeeping.js` (`HOUSEKEEPING_CONNECTED`) | Simulada | `contrato-api-limpieza.md` |
 | Reportes | Gerente | `reports.js` (`REPORTS_CONNECTED`) | Simulada | `contrato-api-reportes.md` |
 | Bitácora | Gerente | `audit.js` (`AUDIT_CONNECTED`) | Simulada | `contrato-api-bitacora.md` |
 | Sucursales, habitaciones y tarifas | Administrador | `admin.js`, `branches.js` | Conectada | `contrato-api-admin-habitaciones.md` |
 | Usuarios | Administrador | `users.js` | Conectada | — |
-| Productos | Administrador | `products.js` (`PRODUCTS_CONNECTED`) | Simulada | `contrato-api-pedidos.md` |
+| Productos | Administrador | `products.js` | Conectada | `contrato-api-pedidos.md` |
 | Reglas de operación | Administrador | `settings.js` (`SETTINGS_CONNECTED`) | Simulada | `contrato-api-reglas.md` |
 | Inventario | Administrador | `inventory.js` | Conectada (ajustes simulados: `ADJUSTMENTS_CONNECTED`) | `contrato-api-inventario.md` |
 
