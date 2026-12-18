@@ -1,0 +1,14 @@
+rules:
+  - id: autostay.token-getter-exported
+    languages: [javascript]
+    severity: INFO
+    message: >-
+      `getToken()` expone el token bearer a cualquier modulo (y a cualquier script que importe el modulo). Hoy
+      solo lo usa el canal en tiempo real; no agregar nuevos consumidores y preferir que http.js adjunte la
+      cabecera (H-07 de EA-05).
+    metadata:
+      category: security
+      cwe: "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+      owasp: "A02:2021 - Cryptographic Failures"
+    pattern: |
+      export function getToken() { ... }

@@ -1,0 +1,20 @@
+rules:
+  - id: autostay.csv-download-without-formula-guard
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      Descarga de un CSV construido con datos del servidor. Excel y LibreOffice interpretan como formula
+      una celda que empieza por = + - @ (tabulador o retorno de carro): un nombre de sucursal, producto o
+      camarera como `=HYPERLINK(...)` se ejecuta al abrir el archivo (inyeccion de formulas, CWE-1236). Antes de
+      escribir cada celda hay que neutralizarla (anteponer una comilla simple o un espacio). Si el exportador ya
+      lo hace, justificarlo con `// nosemgrep: autostay.csv-download-without-formula-guard -- motivo`.
+    metadata:
+      category: security
+      cwe: "CWE-1236: Improper Neutralization of Formula Elements in a CSV File"
+      owasp: "A03:2021 - Injection"
+    patterns:
+      - pattern: |
+          new Blob($PARTS, { type: $T, ... })
+      - metavariable-regex:
+          metavariable: $T
+          regex: '.*text/csv.*'

