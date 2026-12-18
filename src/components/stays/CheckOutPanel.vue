@@ -7,9 +7,14 @@ import ReceiptCard from '@/components/billing/ReceiptCard.vue'
 import { CHECKOUT_CONNECTED, checkOut, getActiveStays, getCheckoutPreview, getPaymentMethods } from '@/api/checkout'
 import { errorCode } from '@/api/http'
 import { formatClock, formatMinutes, minutesUntil } from '@/utils/time'
+import { useAuthStore } from '@/stores/auth'
 
 const ERRORS = {
   orders_pending: 'La estancia tiene pedidos sin entregar. Cocina debe entregarlos o anularlos antes de cerrar la salida.',
+  orders_not_ready_for_checkout:
+    'La estancia tiene pedidos sin entregar. Cocina debe entregarlos o anularlos antes de cerrar la salida (RN-05).',
+  checkout_balance_unpaid: 'El cobro quedó con saldo pendiente. Revisa en Cobros antes de volver a intentar.',
+  cash_register_not_found: 'Tu caja está cerrada. Ábrela en Caja para poder cobrar.',
   cash_register_closed: 'Tu caja está cerrada. Ábrela en Caja para poder cobrar.',
   payment_total_mismatch: 'La suma de los pagos no coincide con el total. Revisa los montos.',
   stay_not_active: 'Esa estancia ya se cerró. La lista se actualizó.',
@@ -20,6 +25,7 @@ const ERRORS = {
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
 const stays = ref([])
 const methods = ref([])
@@ -83,7 +89,7 @@ async function confirm() {
   submitError.value = ''
   saving.value = true
   try {
-    receipt.value = await checkOut(
+    const result = await checkOut(
       selectedId.value,
       payments.value.map((p) => ({
         paymentMethodId: p.paymentMethodId,
@@ -91,7 +97,9 @@ async function confirm() {
         receivedAmount: p.receivedAmount === '' ? null : Number(p.receivedAmount),
         reference: p.reference || null,
       })),
+      preview.value,
     )
+    receipt.value = { ...result, cashierName: result.cashierName ?? auth.user?.fullName ?? auth.user?.username }
   } catch (error) {
     const code = errorCode(error)
     submitError.value = ERRORS[code] ?? `No se pudo cerrar la salida (${code}). No se registró ningún cobro.`
@@ -125,8 +133,7 @@ function timeLabel(stay) {
 <template>
   <div class="checkout">
     <p v-if="!CHECKOUT_CONNECTED" class="notice notice-warn no-print">
-      Vista previa con datos de ejemplo: el backend todavía no publica la salida ni el cobro. Las entradas registradas
-      de verdad aparecerán aquí cuando exista el endpoint.
+      Vista previa con datos de ejemplo: el backend todavía no publica la salida ni el cobro.
     </p>
 
     <!-- Salida cerrada -->
@@ -189,10 +196,20 @@ function timeLabel(stay) {
             deben entregarse para incluirlos o anularse.
           </p>
 
-          <ChargeBreakdown :charge="preview" />
+          <ChargeBreakdown :charge="preview" :total-label="preview.approximate ? 'Total estimado' : 'Total a cobrar'" />
+          <p v-if="preview.approximate" class="muted small">
+            Estimado con la tarifa real y los pedidos entregados. El descuento por visitas y el anticipo de una reserva
+            los aplica el servidor al cobrar; el comprobante muestra el monto final.
+          </p>
 
           <h3>Pago</h3>
-          <PaymentLines v-model="payments" :total="Number(preview.total)" :methods="methods" />
+          <PaymentLines
+            v-model="payments"
+            :total="Number(preview.total)"
+            :methods="methods"
+            :allow-split="!CHECKOUT_CONNECTED"
+            :editable-amount="!CHECKOUT_CONNECTED"
+          />
 
           <p v-if="submitError" class="notice notice-error" role="alert">{{ submitError }}</p>
 
@@ -302,6 +319,11 @@ function timeLabel(stay) {
 
 .detail h3 {
   font-size: 17px;
+}
+
+.small {
+  margin: -6px 0 0;
+  font-size: 13px;
 }
 
 .done {

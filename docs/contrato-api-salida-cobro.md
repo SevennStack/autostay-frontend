@@ -1,127 +1,56 @@
-# Contrato propuesto: salida, cobro y comprobante
+# Contrato: salida, cobro y comprobante
 
-Lo que necesita la pestaña **Salida** de "Entradas y salidas" (módulos 2 y 4, Recepcionista).
-El frontend ya consume estos endpoints en `src/api/checkout.js`; mientras no existan,
-`CHECKOUT_CONNECTED = false` y se usan datos simulados con la misma forma.
+Pestaña **Salida** de "Entradas y salidas" (módulos 2 y 4, Recepcionista). Servicio en `src/api/checkout.js`.
 
-Tablas que respaldan el contrato: `stay`, `charge`, `payment`, `payment_method`,
-`customer_order` y `cash_register_shift` (V6, V7, V8 y V11).
+## Ya existe en el backend (PR #52)
 
-## 1. Estancias activas
-
-### `GET /api/stays?status=ACTIVE&page=0&size=100`
-
-Roles: Recepcionista (su sucursal) y Gerente. Paginado como el resto de la API.
+### `POST /api/stays/{stayId}/check-out`
 
 ```json
-{
-  "content": [
-    {
-      "id": 503, "roomId": 4, "roomNumber": "104", "roomType": "Estándar",
-      "plate": "P-***812", "anonymousCode": null,
-      "stayShiftCode": "3H", "stayShiftName": "3 horas",
-      "checkInAt": "2026-12-17T14:52:00Z", "scheduledEndAt": "2026-12-17T17:52:00Z",
-      "pendingOrders": 0
-    }
-  ],
-  "page": 0, "size": 100, "totalElements": 1, "totalPages": 1, "first": true, "last": true
-}
+{ "paymentMethodCode": "CASH" }
 ```
 
-- `plate` ya enmascarada según el rol (RN-07, `fn_mask_license_plate` de V18).
-- `pendingOrders`: pedidos de la estancia en `PENDING` o `PREPARING`.
+En una transacción el servidor calcula el cobro (turno, tiempo extra RN-02, consumos RN-05,
+descuento RN-07 y anticipo RN-04), registra el pago completo en la caja abierta, cierra la estancia
+y pasa la habitación a `CLEANING` (RN-03). Responde
+`{ stayId, roomId, status, checkOutAt, charge: { chargeId, receiptNumber, shiftPrice, overtimeMinutes,
+overtimeIntervals, overtimeCharge, consumptionAmount, visitCount, discountPercentage, discountAmount,
+appliedDeposit, total }, paymentReceiptNumber, balanceDue }`.
 
-## 2. Vista previa del cobro
+El comprobante de la pantalla se arma con esos valores. Como el pago es uno solo, la opción
+"Dividir el pago" se oculta con el backend real.
+
+| Estado | `code` | Cómo lo muestra la pantalla |
+|---|---|---|
+| 409 | `orders_not_ready_for_checkout` | Pedidos sin entregar: cocina debe entregarlos o anularlos (RN-05) |
+| 404 | sin caja abierta | "Tu caja está cerrada" |
+| 409 | `stay_not_active` | La estancia ya se cerró; se recarga la lista |
+
+Las estancias activas se leen del tablero (`GET /api/rooms`) y sus pedidos de `GET /api/stays/{id}/orders`.
+
+Probado con el backend local: la 101 (estándar, 3 h, vencida 7 h 38 min, con un club sándwich
+entregado) se cobró por Q485 (Q120 + 31 fracciones Q310 + Q55). La estancia quedó `COMPLETED`, la
+habitación `CLEANING` y el pedido ligado al cobro.
+
+## Lo que falta en el backend
+
+### 1. Vista previa del cobro (`CHECKOUT_PREVIEW_CONNECTED = false`)
+
+Hoy el desglose antes de cobrar se estima con `POST /api/pricing/quote` (real) y los pedidos
+entregados; el descuento por visitas y el anticipo solo aparecen en el comprobante. Para mostrarlos
+antes de cobrar:
 
 ### `GET /api/stays/{id}/checkout-preview`
 
-Calcula el cobro a la hora del servidor **sin registrar nada**. Es lo que se muestra antes de
-cobrar y lo que el frontend pinta tal cual, sin recalcular.
+La misma forma que `charge` de la respuesta del check-out, calculada a la hora del servidor y sin
+registrar nada, más `stayedMinutes`, `graceMinutes`, `intervalMinutes`, `overtimeHourlyRate`,
+`consumptionLines` y `pendingOrders`.
 
-```json
-{
-  "stayId": 503, "roomNumber": "104", "roomType": "Estándar",
-  "plate": "P-***812", "anonymousCode": null,
-  "stayShiftCode": "3H", "stayShiftName": "3 horas",
-  "checkInAt": "2026-12-17T14:52:00Z", "scheduledEndAt": "2026-12-17T17:52:00Z",
-  "calculatedAt": "2026-12-17T18:32:00Z",
-  "stayedMinutes": 220,
-  "graceMinutes": 10, "overtimeMinutes": 40, "overtimeIntervals": 3, "intervalMinutes": 15,
-  "overtimeHourlyRate": 40.00, "shiftPrice": 120.00, "surchargePercentage": 0,
-  "overtimeCharge": 30.00,
-  "consumptionAmount": 0.00,
-  "consumptionLines": [ { "orderId": 71, "name": "Cerveza nacional", "quantity": 2, "subtotal": 40.00 } ],
-  "pendingOrders": 0,
-  "visitsThisMonth": 1, "discountPercentage": 0, "discountAmount": 0.00,
-  "appliedDeposit": 0.00,
-  "total": 150.00
-}
-```
+### 2. `GET /api/payment-methods`
 
-- `shiftPrice` ya incluye el recargo de viernes a domingo (`surchargePercentage`), igual que `charge.shift_price`.
-- Tiempo extra según RN-02 con la tarifa y el recargo guardados en la estancia al entrar.
-- `consumptionLines` solo con pedidos `DELIVERED` aún sin `charge_id` (RN-05).
-- Descuento del 10 % desde la 5.ª visita del mes (RN-07).
-- `appliedDeposit`: anticipo de la reserva, si la estancia vino de una (RN-04).
-- `total = shiftPrice + overtimeCharge + consumptionAmount − discountAmount − appliedDeposit`, la misma restricción de `charge`.
+Mientras no exista se usan los códigos sembrados (`CASH`, `CARD`, `TRANSFER`).
 
-Ejemplo de la demo: 3 h 40 min en un turno de 3 h estándar entre semana → 3 fracciones,
-Q30 de tiempo extra, total Q150.
+### 3. Pago dividido (opcional)
 
-## 3. Métodos de pago
-
-### `GET /api/payment-methods`
-
-```json
-[
-  { "id": 1, "code": "CASH", "name": "Efectivo", "isCash": true },
-  { "id": 2, "code": "CARD", "name": "Tarjeta", "isCash": false },
-  { "id": 3, "code": "TRANSFER", "name": "Transferencia", "isCash": false }
-]
-```
-
-## 4. Cerrar la salida con su cobro
-
-Sigue el diseño que ya tiene el backend: `BillingUseCase.createCharge` (interno) emite el cobro y
-los pagos se registran aparte con `POST /api/payments/charges/{chargeId}`, que **ya existe**.
-
-### `POST /api/stays/{id}/check-out` (falta)
-
-Roles: Recepcionista con caja abierta. Sin cuerpo: todo lo decide el servidor. En una
-transacción: bloquea la estancia, rechaza pedidos sin entregar (RN-05), obtiene la caja abierta,
-toma consumos y anticipo de sus módulos y llama a `createCharge`. Responde 201 con el cobro
-emitido (los mismos campos de la vista previa más `chargeId`, `receiptNumber`, `chargedAt` y
-`cashierName`).
-
-### `POST /api/payments/charges/{chargeId}` (ya existe)
-
-El frontend registra cada método de pago:
-
-```json
-{ "amount": 100.00, "paymentMethodCode": "CASH", "cashRegisterShiftId": 12 }
-```
-
-Respuesta 201: `{ payment, receipt: { paymentReceiptNumber, chargeReceiptNumber, … }, balanceDue }`.
-
-Cuando `balanceDue` llega a 0, el backend completa la salida: `check_out_at`, estancia
-`COMPLETED`, habitación `CLEANING` y tarea de limpieza (RN-03). Si el equipo prefiere un paso
-explícito, basta con `POST /api/stays/{id}/complete` después del último pago.
-
-El cambio en efectivo lo muestra el frontend con lo recibido; no se manda al servidor.
-
-### `GET /api/payment-methods` (falta)
-
-Mientras no exista, el frontend usa los códigos sembrados en `payment_method` (`CASH`, `CARD`, `TRANSFER`).
-
-### Errores
-
-| Estado | `code` | Cuándo |
-|---|---|---|
-| 409 | `orders_pending` | Hay pedidos sin entregar ni anular (RN-05, escenario de la demo) |
-| 409 | `cash_register_closed` | La recepcionista no tiene caja abierta |
-| 409 | `stay_not_active` | Otra recepcionista ya cerró la estancia |
-| 400 | `payment_total_mismatch` | Los pagos no suman el total |
-| 403 | `forbidden` | Rol sin permiso o sucursal ajena |
-| 404 | `stay_not_found` | La estancia no existe |
-
-Todo queda en `audit_log` por los triggers de V15 (RN-08).
+Para pagar parte en efectivo y parte con tarjeta: que el check-out acepte varios métodos o deje el
+cobro emitido para registrar pagos con `POST /api/payments/charges/{chargeId}`, que ya existe.
