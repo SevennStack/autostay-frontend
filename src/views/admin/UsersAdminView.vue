@@ -5,8 +5,10 @@ import AppPagination from '@/components/AppPagination.vue'
 import UserFormDialog from '@/components/admin/UserFormDialog.vue'
 import { getUsers, setUserActive } from '@/api/users'
 import { getBranches } from '@/api/catalogs'
+import { getAdminStaffShifts } from '@/api/staffShifts'
 import { errorCode } from '@/api/http'
 import { ALL_ROLES } from '@/config/roles'
+import { shiftLabel, shortTime } from '@/config/shifts'
 import { useAuthStore } from '@/stores/auth'
 
 const PAGE_SIZE = 20
@@ -21,6 +23,7 @@ const auth = useAuthStore()
 
 const users = ref([])
 const branches = ref([])
+const shifts = ref([])
 const pageInfo = ref({ page: 0, totalPages: 1, totalElements: 0 })
 const page = ref(0)
 const loading = ref(true)
@@ -30,6 +33,7 @@ const search = ref('')
 const query = ref('')
 const roleFilter = ref('')
 const branchFilter = ref('')
+const shiftFilter = ref('')
 const statusFilter = ref('') // '' | 'true' | 'false'
 
 const formOpen = ref(false)
@@ -39,6 +43,7 @@ const working = ref(false)
 
 const currentUserId = computed(() => auth.user?.userId ?? null)
 const branchNames = computed(() => Object.fromEntries(branches.value.map((b) => [b.id, b.name])))
+const shiftsById = computed(() => Object.fromEntries(shifts.value.map((s) => [s.id, s])))
 
 async function load() {
   loading.value = true
@@ -47,6 +52,7 @@ async function load() {
       q: query.value,
       role: roleFilter.value,
       branchId: branchFilter.value,
+      staffShiftId: shiftFilter.value,
       active: statusFilter.value === '' ? undefined : statusFilter.value === 'true',
       page: page.value,
       size: PAGE_SIZE,
@@ -66,7 +72,7 @@ function reloadFromStart() {
   load()
 }
 
-watch([query, roleFilter, branchFilter, statusFilter], reloadFromStart)
+watch([query, roleFilter, branchFilter, shiftFilter, statusFilter], reloadFromStart)
 
 let searchTimer = null
 watch(search, (value) => {
@@ -75,11 +81,10 @@ watch(search, (value) => {
 })
 
 onMounted(async () => {
-  try {
-    branches.value = await getBranches()
-  } catch {
-    // sin sucursales la lista funciona igual; solo se muestra el número
-  }
+  const [branchList, shiftList] = await Promise.allSettled([getBranches(), getAdminStaffShifts()])
+  // sin sucursales o turnos la lista funciona igual; solo se muestra el número
+  if (branchList.status === 'fulfilled') branches.value = branchList.value
+  if (shiftList.status === 'fulfilled') shifts.value = shiftList.value
   load()
 })
 
@@ -155,6 +160,10 @@ function formatDate(iso) {
         <option value="">Todas las sucursales</option>
         <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
       </select>
+      <select v-model="shiftFilter" class="input" aria-label="Filtrar por turno">
+        <option value="">Todos los turnos</option>
+        <option v-for="s in shifts" :key="s.id" :value="s.id">{{ shiftLabel(s.name) }}</option>
+      </select>
       <select v-model="statusFilter" class="input" aria-label="Filtrar por estado">
         <option value="">Activos e inactivos</option>
         <option value="true">Solo activos</option>
@@ -174,8 +183,10 @@ function formatDate(iso) {
         <thead>
           <tr>
             <th>Nombre</th>
+            <th>Usuario</th>
             <th>Rol</th>
             <th>Sucursal</th>
+            <th>Turno</th>
             <th>Estado</th>
             <th>Alta</th>
             <th class="actions-col"><span class="sr-only">Acciones</span></th>
@@ -188,10 +199,19 @@ function formatDate(iso) {
                 {{ user.fullName }}
                 <span v-if="user.id === currentUserId" class="you">tú</span>
               </span>
-              <span class="username">{{ user.username }}</span>
             </td>
+            <td class="username">{{ user.username }}</td>
             <td>{{ user.role }}</td>
             <td>{{ user.branchId ? (branchNames[user.branchId] ?? `Sucursal ${user.branchId}`) : 'Todas' }}</td>
+            <td>
+              <template v-if="user.staffShiftId">
+                {{ shiftLabel(shiftsById[user.staffShiftId]?.name) ?? `Turno ${user.staffShiftId}` }}
+                <span v-if="shiftsById[user.staffShiftId]" class="hours">
+                  {{ shortTime(shiftsById[user.staffShiftId].startTime) }}–{{ shortTime(shiftsById[user.staffShiftId].endTime) }}
+                </span>
+              </template>
+              <span v-else class="muted">—</span>
+            </td>
             <td>
               <span class="state" :class="user.active ? 'on' : 'off'">{{ user.active ? 'Activo' : 'Inactivo' }}</span>
             </td>
@@ -226,6 +246,7 @@ function formatDate(iso) {
       :open="formOpen"
       :user="editing"
       :branches="branches"
+      :shifts="shifts"
       :current-user-id="currentUserId"
       @close="formOpen = false"
       @saved="onSaved"
@@ -353,7 +374,11 @@ function formatDate(iso) {
   font-size: 12px;
 }
 
-.username {
+.table .username {
+  color: var(--ink-2);
+}
+
+.hours {
   display: block;
   color: var(--ink-2);
   font-size: 13px;

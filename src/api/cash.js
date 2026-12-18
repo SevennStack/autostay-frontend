@@ -1,5 +1,6 @@
 import http, { cleanParams, errorCode } from './http'
 import * as mock from './mocks/cash'
+import { SHIFT_LABELS } from '@/config/shifts'
 
 // La caja usa el backend real: /api/cash-registers, /api/staff-shifts y el resumen previo al
 // cierre (/api/cash-registers/{id}/summary). Contrato en docs/contrato-api-caja.md
@@ -8,7 +9,6 @@ export const STAFF_SHIFTS_CONNECTED = true
 export const CASH_SUMMARY_CONNECTED = true
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
-const SHIFT_LABELS = { MORNING: 'Mañana', AFTERNOON: 'Tarde', NIGHT: 'Noche' }
 
 // Adapta la respuesta del backend a lo que muestran las pantallas
 function toShift(register) {

@@ -9,6 +9,7 @@ import { CODE_HINT, CODE_PATTERN, PLATE_HINT, PLATE_PATTERN, generateCustomerCod
 
 const ERRORS = {
   room_not_available: 'Esa habitación ya no está libre. Elige otra.',
+  concurrent_update: 'Otra recepcionista tomó esa habitación al mismo tiempo. Elige otra.',
   room_already_reserved: 'Esa habitación ya tiene una reserva pendiente.',
   cash_register_closed: 'Abre tu caja para cobrar el anticipo.',
   arrival_in_past: 'La hora de llegada debe ser futura.',

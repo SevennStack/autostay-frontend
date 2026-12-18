@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { HOUSEKEEPING_CONNECTED, completeTask, getMyTasks, startTask } from '@/api/housekeeping'
 import { errorCode } from '@/api/http'
 import { formatClock, formatMinutes, minutesSince } from '@/utils/time'
+import { useHousekeepingSocket } from '@/composables/useHousekeepingSocket'
 
 const ERRORS = {
   cleaning_task_not_assigned: 'Esa tarea ya se había empezado. La lista se actualizó.',
@@ -44,9 +45,21 @@ async function load() {
 
 // Las tareas nuevas llegan solas: se crean en cada salida y el servidor las asigna
 let timer = null
+// La cola reparte sola: cuando le toca una habitación a esta camarera, el teléfono vibra
+const socket = useHousekeepingSocket(({ assignedHousekeeperId }) => {
+  if (assignedHousekeeperId && assignedHousekeeperId === socket.userId.value) {
+    navigator.vibrate?.([300, 120, 300])
+    message.value = { type: 'ok', text: 'Te llegó una habitación nueva para limpiar.' }
+  }
+  load()
+})
+
 onMounted(() => {
   load()
-  timer = setInterval(load, 30_000)
+  // respaldo por si el canal en tiempo real se cae
+  timer = setInterval(() => {
+    if (!socket.live.value) load()
+  }, 30_000)
 })
 onBeforeUnmount(() => clearInterval(timer))
 

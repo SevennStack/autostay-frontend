@@ -21,6 +21,7 @@ const VIEWS = {
   fallas: () => import('@/views/FaultReportView.vue'),
   'admin-sucursales': () => import('@/views/admin/RoomsAdminView.vue'),
   'admin-usuarios': () => import('@/views/admin/UsersAdminView.vue'),
+  'admin-turnos': () => import('@/views/admin/ShiftsAdminView.vue'),
   'admin-productos': () => import('@/views/admin/ProductsAdminView.vue'),
   'admin-inventario': () => import('@/views/admin/InventoryAdminView.vue'),
   'admin-reglas': () => import('@/views/admin/RulesAdminView.vue'),

@@ -14,7 +14,7 @@ import { expectedCheckOut, toLocalIso } from '@/utils/time'
 // del turno y el porcentaje configurado, y el servidor confirma el monto al reservar.
 // Contrato en docs/contrato-api-reservas.md
 export const RESERVATIONS_CONNECTED = true
-export const RESERVATION_QUOTE_CONNECTED = false
+export const RESERVATION_QUOTE_CONNECTED = true
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 const MIN = 60_000
@@ -23,16 +23,22 @@ async function setting(key) {
   return Number((await getSettings()).find((s) => s.key === key)?.value)
 }
 
-// La respuesta no trae tipo, nombre del turno, cliente ni vencimiento: se completan para la pantalla
+// La respuesta no trae nombre del turno: se completa para la pantalla. El vencimiento (expiresAt) ya lo calcula
+// el servidor; la tolerancia solo se lee si falta, porque /api/admin/settings es exclusivo del Administrador.
 async function decorate(list) {
-  const [shifts, noShowMinutes] = await Promise.all([getStayShifts(), setting('reservation_no_show_grace_period_minutes')])
+  const needsGrace = list.some((r) => !r.expiresAt)
+  const [shifts, noShowMinutes] = await Promise.all([
+    getStayShifts(),
+    needsGrace ? setting('reservation_no_show_grace_period_minutes').catch(() => null) : null,
+  ])
   return list.map((r) => ({
     ...r,
     stayShiftName: r.stayShiftName ?? shifts.find((s) => s.id === r.stayShiftId)?.name ?? r.stayShiftCode,
     roomType: r.roomType ?? '',
     plate: r.plate ?? null,
     anonymousCode: r.anonymousCode ?? (r.plate ? null : `Cliente ${r.customerId}`),
-    expiresAt: r.expiresAt ?? new Date(new Date(r.expectedArrivalAt).getTime() + noShowMinutes * MIN).toISOString(),
+    expiresAt: r.expiresAt ?? (noShowMinutes == null ? null
+      : new Date(new Date(r.expectedArrivalAt).getTime() + noShowMinutes * MIN).toISOString()),
   }))
 }
 

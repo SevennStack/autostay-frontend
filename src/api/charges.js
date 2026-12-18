@@ -1,6 +1,5 @@
 import http, { cleanParams } from './http'
 import * as mock from './mocks/charges'
-import { getSettings } from './settings'
 
 // El backend ya anula pagos (POST /api/payments/{id}/void), pero todavía no publica el
 // listado de cobros ni su detalle. Mientras CHARGES_CONNECTED sea false todo usa datos
@@ -18,8 +17,9 @@ export async function getCharges(params = {}) {
 // Comprobante completo para reimprimir (misma forma que el de la salida)
 export async function getCharge(id) {
   if (useMocks) return mock.getCharge(id)
-  const [{ data: c }, settings] = await Promise.all([http.get(`/api/charges/${id}`), getSettings()])
-  const value = (key) => Number(settings.find((x) => x.key === key)?.value)
+  // Cobros lo usan recepción y gerencia, que no pueden leer /api/admin/settings (solo Administrador): el detalle
+  // no trae la tolerancia ni el tamaño de la fracción, así que el comprobante reimpreso los omite
+  const { data: c } = await http.get(`/api/charges/${id}`)
   // El detalle no trae turno, entrada ni líneas de consumo: se completan para el comprobante
   return {
     ...c,
@@ -28,8 +28,8 @@ export async function getCharge(id) {
     calculatedAt: c.chargedAt,
     plate: c.plate ?? null,
     anonymousCode: c.anonymousCode ?? null,
-    graceMinutes: value('pricing_grace_period_minutes'),
-    intervalMinutes: value('pricing_overtime_interval_minutes'),
+    graceMinutes: null,
+    intervalMinutes: null,
     overtimeHourlyRate: c.overtimeHourlyRate ?? null,
     consumptionLines: c.consumptionLines ?? [],
     visitsThisMonth: c.visitCount ?? null,

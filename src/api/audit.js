@@ -4,7 +4,7 @@ import * as mock from './mocks/audit'
 // El backend todavía no publica la bitácora (HU-CORE-03), aunque la tabla audit_log y sus
 // triggers ya existen (V15). Mientras AUDIT_CONNECTED sea false se usan datos simulados.
 // Contrato en docs/contrato-api-bitacora.md
-export const AUDIT_CONNECTED = false
+export const AUDIT_CONNECTED = true
 const useMocks = !AUDIT_CONNECTED || import.meta.env.VITE_USE_MOCKS === 'true'
 
 /**

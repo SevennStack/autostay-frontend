@@ -47,7 +47,10 @@ async function submit() {
     // solo rutas internas, nunca una URL externa
     const isInternal =
       typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
-    const target = isInternal ? redirect : homeFor(auth.role)
+    // y solo si el rol puede verla: quien entra después de otro rol va a su inicio, no a "Sin acceso"
+    const roles = isInternal ? router.resolve(redirect).meta.roles : null
+    const allowed = isInternal && (!roles || roles.includes(auth.role))
+    const target = allowed ? redirect : homeFor(auth.role)
     await router.replace(target)
   } catch (error) {
     const code = errorCode(error)

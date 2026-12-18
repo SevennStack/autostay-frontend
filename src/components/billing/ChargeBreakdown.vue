@@ -12,9 +12,11 @@ const props = defineProps({
 const overtimeDetail = computed(() => {
   const c = props.charge
   if (!c.overtimeMinutes) return 'Salió dentro del turno.'
-  if (!c.overtimeIntervals) return `${formatMinutes(c.overtimeMinutes)} fuera del turno, dentro de la tolerancia de ${c.graceMinutes} min.`
+  const grace = c.graceMinutes == null ? '' : ` de ${c.graceMinutes} min`
+  if (!c.overtimeIntervals) return `${formatMinutes(c.overtimeMinutes)} fuera del turno, dentro de la tolerancia${grace}.`
   const rate = c.overtimeHourlyRate ? ` a ${formatQ(c.overtimeHourlyRate)} la hora` : ''
-  return `${formatMinutes(c.overtimeMinutes)} fuera del turno: ${c.overtimeIntervals} fracciones de ${c.intervalMinutes} min${rate}.`
+  const size = c.intervalMinutes == null ? '' : ` de ${c.intervalMinutes} min`
+  return `${formatMinutes(c.overtimeMinutes)} fuera del turno: ${c.overtimeIntervals} fracciones${size}${rate}.`
 })
 </script>
 

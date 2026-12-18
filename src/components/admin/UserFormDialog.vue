@@ -4,31 +4,41 @@ import AppDialog from '@/components/AppDialog.vue'
 import { createUser, updateUser } from '@/api/users'
 import { errorCode } from '@/api/http'
 import { ALL_ROLES, ROLES } from '@/config/roles'
+import { shiftSummary } from '@/config/shifts'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   user: { type: Object, default: null }, // null = crear
   branches: { type: Array, required: true },
+  shifts: { type: Array, default: () => [] },
   currentUserId: { type: Number, default: null },
 })
 
 const emit = defineEmits(['close', 'saved'])
 
 const USERNAME_PATTERN = /^[A-Za-z0-9]{4,20}$/
-// Estos roles trabajan en una sucursal concreta
+// Estos roles trabajan en una sucursal concreta y en un turno fijo
 const BRANCH_ROLES = [ROLES.RECEPTIONIST, ROLES.HOUSEKEEPER, ROLES.KITCHEN]
 
 const ERRORS = {
   username_taken: 'Ese nombre de usuario ya existe. Elige otro.',
   branch_not_found: 'La sucursal elegida ya no existe. Recarga la página.',
+  staff_shift_not_found: 'El turno elegido ya no existe. Recarga la página.',
   cannot_change_own_role: 'No puedes cambiar tu propio rol.',
   user_not_found: 'El usuario ya no existe.',
   invalid_request: 'Revisa los datos del formulario.',
   network_error: 'No hay conexión con el servidor.',
 }
 
-const form = reactive({ fullName: '', username: '', role: ROLES.RECEPTIONIST, branchId: null, password: '' })
-const fieldErrors = reactive({ fullName: '', username: '', branchId: '', password: '' })
+const form = reactive({
+  fullName: '',
+  username: '',
+  role: ROLES.RECEPTIONIST,
+  branchId: null,
+  staffShiftId: null,
+  password: '',
+})
+const fieldErrors = reactive({ fullName: '', username: '', branchId: '', staffShiftId: '', password: '' })
 const errorMessage = ref('')
 const saving = ref(false)
 const showPassword = ref(false)
@@ -46,22 +56,26 @@ watch(
     form.username = props.user?.username ?? ''
     form.role = props.user?.role ?? ROLES.RECEPTIONIST
     form.branchId = props.user?.branchId ?? props.branches[0]?.id ?? null
+    form.staffShiftId = props.user?.staffShiftId ?? null
     form.password = ''
     showPassword.value = false
-    Object.assign(fieldErrors, { fullName: '', username: '', branchId: '', password: '' })
+    Object.assign(fieldErrors, { fullName: '', username: '', branchId: '', staffShiftId: '', password: '' })
     errorMessage.value = ''
   },
 )
 
 // al pasar a un rol de sucursal, propone la primera para no dejarla vacía
+// el turno no se propone: elegir uno equivocado pasaría desapercibido
 watch(needsBranch, (required) => {
   if (required && !form.branchId) form.branchId = props.branches[0]?.id ?? null
+  if (!required) form.staffShiftId = null
 })
 
 function validate() {
   fieldErrors.fullName = form.fullName.trim() ? '' : 'Escribe el nombre completo.'
   fieldErrors.username = USERNAME_PATTERN.test(form.username) ? '' : 'Solo letras y números, de 4 a 20 caracteres.'
   fieldErrors.branchId = needsBranch.value && !form.branchId ? 'Este rol necesita una sucursal.' : ''
+  fieldErrors.staffShiftId = needsBranch.value && !form.staffShiftId ? 'Elige el turno en que trabaja.' : ''
   if (!isEdit.value || form.password) {
     fieldErrors.password = form.password.length >= 8 ? '' : 'Mínimo 8 caracteres.'
   } else {
@@ -79,6 +93,7 @@ async function submit() {
     username: form.username,
     role: form.role,
     branchId: form.branchId || null,
+    staffShiftId: needsBranch.value ? form.staffShiftId : null,
   }
   // sin contraseña nueva el backend conserva la actual
   if (form.password) payload.password = form.password
@@ -140,6 +155,21 @@ async function submit() {
           </select>
           <span v-if="fieldErrors.branchId" class="field-error">{{ fieldErrors.branchId }}</span>
         </div>
+      </div>
+
+      <div v-if="needsBranch" class="field">
+        <label for="user-shift">Turno</label>
+        <select
+          id="user-shift"
+          v-model="form.staffShiftId"
+          class="input"
+          :aria-invalid="Boolean(fieldErrors.staffShiftId)"
+        >
+          <option :value="null" disabled>Elige un turno</option>
+          <option v-for="shift in shifts" :key="shift.id" :value="shift.id">{{ shiftSummary(shift) }}</option>
+        </select>
+        <span v-if="fieldErrors.staffShiftId" class="field-error">{{ fieldErrors.staffShiftId }}</span>
+        <span v-else class="hint">Los horarios se ajustan en Turnos.</span>
       </div>
 
       <div class="field">

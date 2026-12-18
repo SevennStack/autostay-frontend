@@ -11,9 +11,10 @@ import {
 } from '@/api/housekeeping'
 import { errorCode } from '@/api/http'
 import { formatClock, formatMinutes, minutesSince } from '@/utils/time'
+import { useHousekeepingSocket } from '@/composables/useHousekeepingSocket'
 
 const TASK_STATUS = {
-  PENDING: { label: 'Sin asignar', tag: 'tag-danger' },
+  PENDING: { label: 'En cola', tag: 'tag-warn' },
   ASSIGNED: { label: 'Asignada', tag: 'tag-info' },
   IN_PROGRESS: { label: 'Limpiando', tag: 'tag-warn' },
   COMPLETED: { label: 'Lista', tag: 'tag-ok' },
@@ -69,14 +70,19 @@ async function load() {
 }
 
 let timer = null
+// La cola se mueve sola (salidas y limpiezas terminadas); cada aviso vuelve a pedir la lista
+const socket = useHousekeepingSocket(() => load())
+
 onMounted(() => {
   load()
-  timer = setInterval(load, 30_000)
+  timer = setInterval(() => {
+    if (!socket.live.value) load()
+  }, 30_000)
 })
 onBeforeUnmount(() => clearInterval(timer))
 
 function timeText(task) {
-  if (task.status === 'PENDING') return `Esperando desde hace ${formatMinutes(minutesSince(task.createdAt, now.value))}`
+  if (task.status === 'PENDING') return `En cola hace ${formatMinutes(minutesSince(task.createdAt, now.value))}; pasa a la próxima camarera libre`
   if (task.status === 'ASSIGNED') return `Asignada hace ${formatMinutes(minutesSince(task.assignedAt, now.value))}`
   return `Limpiando hace ${formatMinutes(minutesSince(task.startedAt, now.value))}`
 }
@@ -133,11 +139,8 @@ function formatDate(iso) {
       <div>
         <h1>Limpieza</h1>
         <p class="page-sub">
-          {{
-            done.length
-              ? `Hoy se terminaron ${done.length} limpiezas, en promedio ${formatMinutes(average)} cada una.`
-              : 'Tareas después de cada salida y fallas reportadas.'
-          }}
+          Cada salida entra a la cola y se asigna sola a la camarera que queda libre. Puedes reasignar si hace falta.
+          <span v-if="socket.live.value" class="tag tag-ok">En vivo</span>
         </p>
       </div>
       <button type="button" class="btn btn-secondary" @click="load">Actualizar</button>

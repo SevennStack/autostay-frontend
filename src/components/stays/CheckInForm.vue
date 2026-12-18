@@ -12,6 +12,7 @@ import { CODE_HINT, CODE_PATTERN, PLATE_HINT, PLATE_PATTERN, generateCustomerCod
 
 const ERRORS = {
   room_not_available: 'Esa habitación ya no está libre: otra recepcionista la ocupó o pasó a limpieza. Elige otra; la lista ya se actualizó.',
+  concurrent_update: 'Otra recepcionista acaba de asignar esa habitación al mismo tiempo. Elige otra; la lista ya se actualizó.',
   customer_identifier_conflict: 'La placa y el código pertenecen a clientes distintos. Usa solo uno de los dos.',
   customer_identifier_required: 'Ingresa la placa o el código del cliente.',
   invalid_license_plate: 'La placa no tiene un formato válido.',
@@ -139,7 +140,7 @@ async function submit() {
   } catch (error) {
     const code = errorCode(error)
     submitError.value = ERRORS[code] ?? `No se pudo registrar la entrada (${code}).`
-    if (code === 'room_not_available') {
+    if (code === 'room_not_available' || code === 'concurrent_update') {
       await loadRooms()
       form.roomId = availableRooms.value[0]?.id ?? null
     }

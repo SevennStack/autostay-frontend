@@ -64,3 +64,14 @@ export async function cancelOrder(id) {
   const { data } = await http.post(`/api/orders/${id}/cancel`)
   return toOrder(data)
 }
+
+// Cocina: lo que ya entregó hoy en su sucursal (GET /api/orders?status=DELIVERED)
+export async function getDeliveredToday() {
+  const today = new Date().toDateString()
+  const list = useMocks
+    ? (await mock.getOrders({ status: 'DELIVERED' })).content
+    : (await http.get('/api/orders', { params: { status: 'DELIVERED' } })).data.map((o) => toOrder(o))
+  return list
+    .filter((o) => o.deliveredAt && new Date(o.deliveredAt).toDateString() === today)
+    .sort((a, b) => b.deliveredAt.localeCompare(a.deliveredAt))
+}

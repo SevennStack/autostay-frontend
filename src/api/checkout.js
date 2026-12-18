@@ -13,7 +13,7 @@ import { toLocalIso } from '@/utils/time'
 // CHECKOUT_PREVIEW_CONNECTED sea false se estima con la cotización real y los pedidos entregados.
 // Contrato en docs/contrato-api-salida-cobro.md
 export const CHECKOUT_CONNECTED = true
-export const CHECKOUT_PREVIEW_CONNECTED = false
+export const CHECKOUT_PREVIEW_CONNECTED = true
 const useMocks = !CHECKOUT_CONNECTED || import.meta.env.VITE_USE_MOCKS === 'true'
 
 // Estancias activas de la sucursal (del tablero) con cuántos pedidos siguen en cocina
