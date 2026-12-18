@@ -1,106 +1,44 @@
-# Contrato propuesto: reservas con anticipo
+# Contrato: reservas con anticipo
 
-Lo que necesita la pantalla **Reservas** (módulo 5, Recepcionista). El frontend ya consume
-estos endpoints en `src/api/reservations.js`; mientras no existan,
-`RESERVATIONS_CONNECTED = false` y se usan datos simulados.
+Pantalla **Reservas** (módulo 5, Recepcionista). Servicio en `src/api/reservations.js`.
 
-Tablas: `reservation`, `payment` (con `reservation_id`), `stay.reservation_id` (V7, V8, V17).
+## Ya existe en el backend (`/api/reservations`)
 
-## Listar
+| Lo que hace la pantalla | Endpoint |
+|---|---|
+| Listar (Pendientes, Todas, No llegaron) | `GET /api/reservations?status=&page=&size=` |
+| Reservar y cobrar el anticipo | `POST /api/reservations` `{ roomId, stayShiftId, expectedArrivalAt, licensePlate, anonymousCode, paymentMethodCode, cashRegisterShiftId }` |
+| Registrar la llegada | `POST /api/reservations/{id}/check-in` → `{ reservation, stay }` |
+| Cancelar, con o sin devolución | `POST /api/reservations/{id}/cancel` `{ refundDeposit, paymentMethodCode, cashRegisterShiftId }` |
 
-### `GET /api/reservations?status=PENDING&page=0&size=15`
+La inasistencia la resuelve el backend con su tarea programada (RN-04). La caja y el método se
+toman de la caja abierta del recepcionista. Probado con el backend local: reserva de la 103
+(Suite, 3 horas) con anticipo de Q75, cancelación con devolución de Q75 y llegada que ocupa la habitación.
 
-`status` opcional: `PENDING`, `FULFILLED`, `NO_SHOW`, `CANCELLED`. Ordenadas por llegada, la más reciente primero.
+## Lo que falta en el backend
 
-```json
-{
-  "content": [
-    {
-      "id": 41, "roomId": 6, "roomNumber": "106", "roomType": "Jacuzzi",
-      "plate": "P-***771", "anonymousCode": null,
-      "stayShiftCode": "6H", "stayShiftName": "6 horas",
-      "createdAt": "2026-12-17T16:20:00Z",
-      "expectedArrivalAt": "2026-12-17T19:20:00Z",
-      "expiresAt": "2026-12-17T19:40:00Z",
-      "estimatedAmount": 300.00, "depositPercentage": 30, "depositAmount": 90.00,
-      "status": "PENDING", "depositRetained": false
-    }
-  ],
-  "page": 0, "size": 15, "totalElements": 1, "totalPages": 1, "first": true, "last": true
-}
-```
+### 1. Vista previa del anticipo (`RESERVATION_QUOTE_CONNECTED = false`)
 
-`expiresAt = expectedArrivalAt + 20 min` (RN-04, valor de configuración).
-
-## Anticipo antes de reservar
+Para mostrar el anticipo **antes** de cobrar. Mientras no exista, el frontend lo estima con
+`POST /api/pricing/quote` (real) y el porcentaje configurado, y avisa que el servidor confirma el
+monto al reservar.
 
 ### `POST /api/reservations/quote`
 
 ```json
-{ "roomId": 6, "stayShiftId": 2, "expectedArrivalAt": "2026-12-17T19:20:00Z" }
+{ "roomId": 3, "stayShiftId": 1, "expectedArrivalAt": "2026-12-18T02:15:00Z" }
 ```
 
 ```json
-{ "estimatedAmount": 300.00, "depositPercentage": 30, "depositAmount": 90.00, "expiresAt": "2026-12-17T19:40:00Z" }
+{ "estimatedAmount": 250.00, "depositPercentage": 30, "depositAmount": 75.00, "expiresAt": "2026-12-18T02:35:00Z" }
 ```
 
-El monto estimado usa la tarifa y el recargo del día de la llegada. El porcentaje sale de la configuración.
+### 2. Campos extra en `ReservationResponse`
 
-## Crear
+Hoy la lista muestra "Cliente N" y no sabe el tipo ni el vencimiento. Agregar:
 
-### `POST /api/reservations`
+- `plate` (enmascarada según el rol, RN-07) y `anonymousCode`
+- `roomType`
+- `expiresAt` (llegada más la tolerancia de inasistencia; el tablero ya lo calcula)
 
-Roles: Recepcionista con caja abierta.
-
-```json
-{
-  "roomId": 6, "stayShiftId": 2,
-  "licensePlate": "P-552HJK", "anonymousCode": null,
-  "expectedArrivalAt": "2026-12-17T19:20:00Z",
-  "payment": { "paymentMethodId": 1, "reference": null }
-}
-```
-
-En una transacción: bloquea la habitación (`FOR UPDATE`), exige que esté `AVAILABLE`, crea la
-reserva, registra el `payment` del anticipo en la caja abierta y pasa la habitación a `RESERVED`.
-Respuesta 201 con la reserva.
-
-| Estado | `code` | Cuándo |
-|---|---|---|
-| 409 | `room_not_available` | La habitación no está libre |
-| 409 | `room_already_reserved` | Ya tiene una reserva pendiente (`uq_reservation_pending_room`) |
-| 409 | `cash_register_closed` | Sin caja abierta para cobrar el anticipo |
-| 409 | `customer_identifier_conflict` | Placa y código de clientes distintos |
-| 400 | `arrival_in_past` | Hora pactada ya pasada |
-
-## Llegada del cliente
-
-### `POST /api/reservations/{id}/check-in`
-
-Crea la estancia con `reservation_id`, aplica el anticipo en el cobro de salida
-(`appliedDeposit`), marca la reserva `FULFILLED` y la habitación `OCCUPIED`.
-
-```json
-{ "reservationId": 41, "stayId": 641, "roomNumber": "106", "scheduledEndAt": "2026-12-18T01:20:00Z" }
-```
-
-| Estado | `code` | Cuándo |
-|---|---|---|
-| 409 | `reservation_not_pending` | Ya se resolvió |
-| 409 | `reservation_expired` | Pasaron los 20 minutos de tolerancia |
-
-## Cancelar
-
-### `POST /api/reservations/{id}/cancel`
-
-```json
-{ "reason": "El cliente avisó que no vendría." }
-```
-
-Marca `CANCELLED` y libera la habitación. 409 `reservation_not_pending` si ya se resolvió.
-
-## Inasistencia (sin endpoint)
-
-Un proceso del backend (tarea programada o revisión al consultar) marca `NO_SHOW` las reservas
-`PENDING` con `expiresAt` vencido, pone `deposit_retained = true` y devuelve la habitación a
-`AVAILABLE` (RN-04, escenario de la demo). La pantalla solo muestra el resultado.
+Mientras no lleguen, el vencimiento se calcula con `reservation_no_show_grace_period_minutes`.
