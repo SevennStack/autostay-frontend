@@ -24,7 +24,7 @@ export const SCREENS = [
   { path: 'admin/usuarios', name: 'admin-usuarios', title: 'Usuarios', roles: [A] },
   { path: 'admin/productos', name: 'admin-productos', title: 'Productos', roles: [A] },
   { path: 'admin/inventario', name: 'admin-inventario', title: 'Inventario', roles: [A] },
-  { path: 'admin/reglas', name: 'admin-reglas', title: 'Reglas', roles: [A] },
+  { path: 'admin/reglas', name: 'admin-reglas', title: 'Configuración', roles: [A] },
 ]
 
 export function menuFor(role) {
